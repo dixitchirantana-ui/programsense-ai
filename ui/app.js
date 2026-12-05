@@ -81,8 +81,9 @@
     ['loginNameField', 'loginRoleField', 'loginDeptField'].forEach((id) => {
       $(id).classList.toggle('hidden', !profileFieldsVisible);
     });
-    $('loginName').required = authEnabled ? authSignupMode : true;
-    $('loginRole').required = authEnabled ? authSignupMode : true;
+    const profileFieldsRequired = authEnabled ? authSignupMode : authPresentationReady;
+    $('loginName').required = profileFieldsRequired;
+    $('loginRole').required = profileFieldsRequired;
     $('btnForgotPassword').style.display = authEnabled && !authSignupMode ? '' : 'none';
     $('loginForm').classList.toggle('hidden', resetRequestOpen || Boolean(passwordRecoverySession));
     $('passwordResetRequestForm').classList.toggle('hidden', !resetRequestOpen);
