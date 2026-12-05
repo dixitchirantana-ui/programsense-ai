@@ -278,11 +278,11 @@
     <section id="panel-start" class="panel">
       <div class="grid-2">
         <div class="card">
-          <h2>1. Model or Offline Mode</h2>
-          <p class="muted">Use the Vercel server key or enter your own Gemini key for this session. A short test prompt verifies the selected model; the key is never sent to the browser from Vercel or saved to disk.</p>
+          <h2>1. Online Model or Offline Mode</h2>
+          <p class="muted">Connect to Gemini for online analysis, or run offline with the deterministic local engine. Test the connection before launching the crew.</p>
           <label class="field">
-            <span>Gemini API Key (optional if configured in Vercel)</span>
-            <input id="apiKeyInput" type="password" placeholder="Enter a session key or leave blank to use Vercel's key" autocomplete="off" />
+            <span>Gemini API Key (optional)</span>
+            <input id="apiKeyInput" type="password" placeholder="Enter a key for this session, or leave blank if one is preconfigured" autocomplete="off" />
           </label>
           <div class="model-connection-row">
             <div id="modelConnectionStatus" class="model-connection" role="status" aria-live="polite">

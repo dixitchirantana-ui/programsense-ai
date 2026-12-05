@@ -949,7 +949,7 @@
       refreshModelConnectionStatus();
     }
     if (!hasGeminiKey()) {
-      $('templateReviewChat').innerHTML = '<div class="template-chat-message assistant" role="alert">Connect Gemini in Model or Offline Mode to use template review chat.</div>';
+      $('templateReviewChat').innerHTML = '<div class="template-chat-message assistant" role="alert">Connect to an online Gemini model in Online Model or Offline Mode to use template review chat.</div>';
       return;
     }
     if (!geminiConnected && !await verifyGeminiConnection()) return;
