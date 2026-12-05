@@ -84,10 +84,10 @@
 
         <form id="loginForm" class="login-grid">
           <label class="field">
-            <span>Work Email / User ID *</span>
-            <input id="loginUserId" type="text" required placeholder="e.g., priya.sharma@company.com" />
+            <span>Email *</span>
+            <input id="loginUserId" type="email" required placeholder="name@company.com" autocomplete="username" />
           </label>
-          <label class="field" id="loginNameField">
+          <label class="field hidden" id="loginNameField">
             <span>Full Name *</span>
             <input id="loginName" type="text" placeholder="Required when creating an account" />
           </label>
@@ -96,7 +96,7 @@
             <input id="loginPassword" type="password" minlength="8" autocomplete="current-password" />
             <button id="btnForgotPassword" class="link-btn small" type="button">Forgot password?</button>
           </label>
-          <label class="field" id="loginRoleField">
+          <label class="field hidden" id="loginRoleField">
             <span>Role *</span>
             <select id="loginRole" required>
               <option value="Program Manager">Program Manager</option>
@@ -105,7 +105,7 @@
               <option value="Executive Sponsor">Executive Sponsor</option>
             </select>
           </label>
-          <label class="field" id="loginDeptField">
+          <label class="field hidden" id="loginDeptField">
             <span>Portfolio / Department</span>
             <input id="loginDept" type="text" placeholder="e.g., Enterprise Cloud & ERP" />
           </label>

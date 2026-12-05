@@ -7,6 +7,7 @@
   let ragFilter = 'all';
   let authEnabled = false;
   let authSignupMode = false;
+  let authPresentationReady = false;
   let resetRequestOpen = false;
   let passwordRecoverySession = null;
   let isVercelMode = true;
@@ -75,10 +76,10 @@
   }
 
   function applyAuthPresentation() {
-    const profileFieldsVisible = !authEnabled || authSignupMode;
+    const profileFieldsVisible = authPresentationReady && (!authEnabled || authSignupMode);
     $('loginUserId').type = authEnabled ? 'email' : 'text';
     ['loginNameField', 'loginRoleField', 'loginDeptField'].forEach((id) => {
-      $(id).style.display = profileFieldsVisible ? '' : 'none';
+      $(id).classList.toggle('hidden', !profileFieldsVisible);
     });
     $('loginName').required = authEnabled ? authSignupMode : true;
     $('loginRole').required = authEnabled ? authSignupMode : true;
@@ -1117,6 +1118,7 @@
       $('loginPassword').required = false;
       $('btnAuthMode').style.display = 'none';
     }
+    authPresentationReady = true;
     applyAuthPresentation();
     renderAuthView();
     updateStepBar();
