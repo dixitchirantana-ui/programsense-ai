@@ -80,6 +80,8 @@
     state = loadUserState(user.userId);
     $('approverInput').value = `${user.name}, ${user.role}`;
     renderAuthView();
+  updateStepBar();
+    updateStepBar();
     renderHomeProjects();
     renderVisualDashboard();
     if (state) renderState();
@@ -93,6 +95,8 @@
     $('approvalPill').className = 'pill pending';
     $('settingsMenu').classList.add('hidden');
     renderAuthView();
+  updateStepBar();
+    updateStepBar();
     setStep('home');
   }
 
@@ -137,7 +141,31 @@
     if (found) signInUser(found);
   });
 
+  function isStepUnlocked(step) {
+    if (!currentUser) return step === 'home';
+    if (step === 'home' || step === 'start') return true;
+    if (step === 'crew' || step === 'review') return Boolean(state);
+    if (step === 'compare' || step === 'pilot') return Boolean(state && state.humanHandoff && state.humanHandoff.approved);
+    return false;
+  }
+
+  function updateStepBar() {
+    const bar = $('stepbar');
+    if (!currentUser) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    bar.querySelectorAll('.step').forEach((b) => {
+      const unlocked = isStepUnlocked(b.dataset.step);
+      b.disabled = !unlocked;
+      b.classList.toggle('locked', !unlocked);
+    });
+  }
+
   function setStep(step) {
+    if (!isStepUnlocked(step)) return;
+    updateStepBar();
     document.querySelectorAll('.step').forEach((b) => b.classList.toggle('active', b.dataset.step === step));
     document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${step}`));
   }
@@ -147,6 +175,8 @@
   });
   $('brandHomeLink').addEventListener('click', () => setStep('home'));
   $('btnGoSetup').addEventListener('click', () => setStep('start'));
+  $('btnToReview').addEventListener('click', () => setStep('review'));
+  $('btnToPilot').addEventListener('click', () => setStep('pilot'));
 
   function esc(str) {
     return String(str || '')
@@ -304,6 +334,7 @@
       $('approverInput').value = `${currentUser.name}, ${currentUser.role}`;
     }
     saveUserState(state);
+    updateStepBar();
     renderVisualDashboard();
     $('signOffStatus').textContent = state.humanHandoff.approved
       ? `Signed at ${state.humanHandoff.approvedAt}`
@@ -603,6 +634,7 @@
     if (saved) currentUser = JSON.parse(saved);
   } catch (_) {}
   renderAuthView();
+  updateStepBar();
 
   api('/api/state').then((res) => {
     boot = res;

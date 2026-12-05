@@ -28,13 +28,13 @@
         <div class="subtitle">App Developed by Chirantana Dixit</div>
       </div>
     </div>
-    <nav class="stepbar" id="stepbar">
+    <nav class="stepbar hidden" id="stepbar">
       <button class="step active" data-step="home">0. Home</button>
       <button class="step" data-step="start">1. Setup</button>
-      <button class="step" data-step="crew">2. Crew &amp; Graph</button>
-      <button class="step" data-step="review">3. Review &amp; Approve</button>
-      <button class="step" data-step="compare">4. Blind vs Grounded</button>
-      <button class="step" data-step="pilot">5. Pilot &amp; Export</button>
+      <button class="step locked" data-step="crew" disabled title="Run Context Crew first">2. Crew &amp; Graph</button>
+      <button class="step locked" data-step="review" disabled title="Run Context Crew first">3. Review &amp; Approve</button>
+      <button class="step locked" data-step="compare" disabled title="Complete Human Sign-Off in Step 3 first">4. Blind vs Grounded</button>
+      <button class="step locked" data-step="pilot" disabled title="Complete Human Sign-Off in Step 3 first">5. Pilot &amp; Export</button>
     </nav>
     <div class="top-actions" style="position:relative;">
       <span id="approvalPill" class="pill pending">Not Run</span>
@@ -261,6 +261,9 @@
         <div class="card">
           <h3>Live Crew Console</h3>
           <div id="crewConsole" class="console"></div>
+          <div style="margin-top:12px; display:flex; justify-content:flex-end;">
+            <button id="btnToReview" class="btn primary" type="button">Proceed to 3. Review &amp; Approve →</button>
+          </div>
         </div>
       </div>
     </section>
@@ -324,6 +327,9 @@
           </div>
           <div id="groundedOutput" class="draft-body"></div>
           <div id="missingStillBox" class="missing-box"></div>
+          <div style="margin-top:14px; display:flex; justify-content:flex-end;">
+            <button id="btnToPilot" class="btn primary" type="button">Proceed to 5. Pilot &amp; Export →</button>
+          </div>
         </div>
       </div>
     </section>
