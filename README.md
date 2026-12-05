@@ -22,7 +22,7 @@ node crew.js
 
 The app can use Supabase Auth and Postgres for user accounts and project history. Without the Supabase environment variables, local development keeps using the lightweight browser profile flow.
 
-1. Create a Supabase project and run [`supabase-schema.sql`](supabase-schema.sql) once in its SQL Editor. It creates owner-scoped project, JSONB snapshot, and source-file metadata tables, enables row-level security, and creates a private Storage bucket.
+1. Create a Supabase project and run [`supabase-schema.sql`](supabase-schema.sql) in its SQL Editor. The migration is safe to rerun after a partial attempt. It creates owner-scoped project, JSONB snapshot, and source-file metadata tables, enables row-level security, and creates a private Storage bucket.
 2. In Supabase Auth, configure email/password sign-in and your site's allowed redirect URLs. Disable email confirmation only if you explicitly want accounts to become active immediately.
 3. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Vercel's server environment variables. Database and Storage requests use the signed-in user's JWT, so Supabase row-level security remains enabled and no service-role key is required.
 4. After the schema is applied, set `SUPABASE_ENABLED=true` in Vercel and redeploy. The sign-in form switches to Supabase account creation/sign-in, generated project states are saved as timestamped reporting snapshots, and uploaded source files are stored in the private bucket.
