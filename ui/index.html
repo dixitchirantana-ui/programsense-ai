@@ -37,7 +37,7 @@
       <button class="step locked" data-step="pilot" disabled title="Complete Human Sign-Off in Step 3 first">5. Pilot &amp; Export</button>
     </nav>
     <div class="top-actions" style="position:relative;">
-      <span id="approvalPill" class="pill pending">Not Run</span>
+      <span id="approvalPill" class="pill pending" hidden>Not Run</span>
       <button id="btnSettingsGear" class="btn icon-btn" title="Settings" aria-label="Settings">⚙️</button>
       <div id="settingsMenu" class="settings-menu hidden">
         <div class="settings-header">
@@ -52,7 +52,7 @@
         <div class="settings-divider"></div>
         <button id="btnSettingsLogout" class="btn danger small" style="width:100%;">Logout</button>
       </div>
-      <button id="btnCloseCrew" class="btn danger small">Close Crew</button>
+      <button id="btnCloseCrew" class="btn danger small" hidden>Close Crew</button>
     </div>
   </header>
 
@@ -87,24 +87,25 @@
             <span>Work Email / User ID *</span>
             <input id="loginUserId" type="text" required placeholder="e.g., priya.sharma@company.com" />
           </label>
-          <label class="field">
+          <label class="field" id="loginNameField">
             <span>Full Name *</span>
             <input id="loginName" type="text" placeholder="Required when creating an account" />
           </label>
           <label class="field">
             <span>Password *</span>
             <input id="loginPassword" type="password" minlength="8" autocomplete="current-password" />
+            <button id="btnForgotPassword" class="link-btn small" type="button">Forgot password?</button>
           </label>
-          <label class="field">
+          <label class="field" id="loginRoleField">
             <span>Role *</span>
-            <select id="loginRole">
+            <select id="loginRole" required>
               <option value="Program Manager">Program Manager</option>
               <option value="PMO Lead">PMO Lead</option>
               <option value="Workstream Lead">Workstream Lead</option>
               <option value="Executive Sponsor">Executive Sponsor</option>
             </select>
           </label>
-          <label class="field">
+          <label class="field" id="loginDeptField">
             <span>Portfolio / Department</span>
             <input id="loginDept" type="text" placeholder="e.g., Enterprise Cloud & ERP" />
           </label>
@@ -112,6 +113,19 @@
             <button id="btnAuthSubmit" type="submit" class="btn primary">Sign In →</button>
             <button id="btnAuthMode" type="button" class="btn">Create account</button>
           </div>
+        </form>
+
+        <form id="passwordResetRequestForm" class="hidden" style="max-width:440px;">
+          <p class="muted">Enter your account email and we’ll send a password reset link.</p>
+          <label class="field"><span>Account email</span><input id="resetRequestEmail" type="email" required /></label>
+          <div class="row-gap"><button class="btn primary" type="submit">Send reset link</button><button id="btnCancelForgot" class="btn" type="button">Back to sign in</button></div>
+        </form>
+
+        <form id="passwordResetCompleteForm" class="hidden" style="max-width:440px;">
+          <p class="muted">Choose a new password for your account.</p>
+          <label class="field"><span>New password</span><input id="resetNewPassword" type="password" minlength="8" required autocomplete="new-password" /></label>
+          <label class="field"><span>Confirm new password</span><input id="resetConfirmPassword" type="password" minlength="8" required autocomplete="new-password" /></label>
+          <div class="row-gap"><button class="btn primary" type="submit">Update password</button></div>
         </form>
 
         <p id="authNotice" class="muted small" role="status" aria-live="polite"></p>
@@ -180,6 +194,25 @@
             </div>
             <div id="intelOutput" class="intel-grid">
               <div class="muted small">Click "Generate Past-Data Intelligence" to analyze historical trends for the selected project.</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Enterprise Intelligence</h3><div class="muted small">Portfolio metrics summarized from stored project history.</div></div>
+              <button id="btnRefreshEnterpriseIntel" class="btn small" type="button">Refresh</button>
+            </div>
+            <div id="enterpriseIntelOutput" class="intel-grid"><div class="muted small">Sign in to load your portfolio history.</div></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Report History &amp; Sharing</h3><div class="muted small">Each generated report is saved as a version. Share a read-only report with an existing account by email.</div></div></div>
+            <div class="grid-2">
+              <div><div id="reportHistoryList" class="project-list"><p class="muted small">No saved reports yet.</p></div></div>
+              <form id="shareReportForm" class="field">
+                <label class="field"><span>Report version</span><select id="shareReportSelect" required><option value="">Generate a report first</option></select></label>
+                <label class="field"><span>Recipient account email</span><input id="shareReportEmail" type="email" required /></label>
+                <button id="btnShareReport" class="btn primary" type="submit">Share read-only report</button>
+                <div id="reportShareStatus" class="muted small" role="status" aria-live="polite"></div>
+              </form>
             </div>
           </div>
         </div>

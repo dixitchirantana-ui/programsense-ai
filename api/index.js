@@ -76,6 +76,26 @@ module.exports = async (req, res) => {
     if (urlPath === '/api/auth' && req.method === 'POST') {
       if (!supabase.enabled) return sendJson(res, 400, { error: 'Supabase authentication is not configured.' });
       const body = await readJsonBody(req);
+      if (body.action === 'recover') {
+        const email = String(body.email || '').trim().toLowerCase();
+        if (!email) return sendJson(res, 400, { error: 'Enter your account email.' });
+        const redirectTo = process.env.PUBLIC_APP_URL || 'https://programsense-ai.vercel.app';
+        await supabase.recoverPassword(email, redirectTo);
+        return sendJson(res, 200, { ok: true });
+      }
+      if (body.action === 'updatePassword') {
+        const accessToken = String(body.accessToken || '');
+        const refreshToken = String(body.refreshToken || '');
+        const password = String(body.password || '');
+        if (!accessToken || !refreshToken || password.length < 8) {
+          return sendJson(res, 400, { error: 'A valid recovery session and password of at least 8 characters are required.' });
+        }
+        const user = await supabase.getUser(accessToken);
+        if (!user) return sendJson(res, 401, { error: 'This reset link has expired. Request a new one.' });
+        await supabase.updatePassword(accessToken, password);
+        setSessionCookie(res, { access_token: accessToken, refresh_token: refreshToken }, req);
+        return sendJson(res, 200, { ok: true });
+      }
       if (body.action === 'logout') {
         const secure = process.env.NODE_ENV === 'production' || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
         res.setHeader('Set-Cookie', `ps_session=; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=0`);
@@ -110,6 +130,38 @@ module.exports = async (req, res) => {
         outDir: '/tmp/ps-vercel-context',
         state: supabase.enabled ? await supabase.latestSnapshot(authUser.id, authUser.accessToken) : null,
       });
+    }
+
+    if (req.method === 'GET' && urlPath === '/api/enterprise-intelligence') {
+      if (!authUser) return sendJson(res, 401, { error: 'Supabase sign-in is required.' });
+      return sendJson(res, 200, await supabase.portfolioSummary(authUser.id, authUser.accessToken));
+    }
+
+    if (req.method === 'GET' && urlPath === '/api/reports') {
+      if (!authUser) return sendJson(res, 401, { error: 'Supabase sign-in is required.' });
+      return sendJson(res, 200, { reports: await supabase.listReports(authUser.accessToken) || [] });
+    }
+
+    const shareReportMatch = urlPath.match(/^\/api\/reports\/([0-9a-f-]+)\/share$/i);
+    if (req.method === 'POST' && shareReportMatch) {
+      if (!authUser) return sendJson(res, 401, { error: 'Supabase sign-in is required.' });
+      const body = await readJsonBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!email) return sendJson(res, 400, { error: 'Recipient email is required.' });
+      await supabase.shareReport(shareReportMatch[1], email, authUser.accessToken);
+      return sendJson(res, 200, { ok: true, message: `Report shared with ${email}.` });
+    }
+
+    const readReportMatch = urlPath.match(/^\/api\/reports\/([0-9a-f-]+)$/i);
+    if (req.method === 'GET' && readReportMatch) {
+      if (!authUser) return sendJson(res, 401, { error: 'Supabase sign-in is required.' });
+      const report = await supabase.readReport(readReportMatch[1], authUser.accessToken);
+      if (!report) return sendJson(res, 404, { error: 'Report not found or not shared with this account.' });
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.end(report.report_html);
+      return;
     }
 
     if (req.method === 'POST' && urlPath === '/api/run') {
@@ -292,10 +344,10 @@ module.exports = async (req, res) => {
       const body = await readJsonBody(req);
       if (!body.state) return sendJson(res, 400, { error: 'Missing state.' });
       const html = buildStandaloneReportHtml(body.state);
-      res.statusCode = 200;
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.end(html);
-      return;
+      const report = authUser
+        ? await supabase.createReportVersion(authUser.id, body.state.teamKey, body.state, html, authUser.accessToken)
+        : null;
+      return sendJson(res, 200, { ok: true, reportId: report?.id || null, version: report?.version || null, html });
     }
 
     return sendJson(res, 404, { error: `Unknown API route: ${urlPath}` });

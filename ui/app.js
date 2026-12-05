@@ -7,8 +7,33 @@
   let ragFilter = 'all';
   let authEnabled = false;
   let authSignupMode = false;
+  let resetRequestOpen = false;
+  let passwordRecoverySession = null;
 
   const $ = (id) => document.getElementById(id);
+
+  const recoveryParams = new URLSearchParams(window.location.hash.slice(1));
+  if (recoveryParams.get('type') === 'recovery' && recoveryParams.get('access_token') && recoveryParams.get('refresh_token')) {
+    passwordRecoverySession = {
+      accessToken: recoveryParams.get('access_token'),
+      refreshToken: recoveryParams.get('refresh_token'),
+    };
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  }
+
+  function applyAuthPresentation() {
+    const profileFieldsVisible = !authEnabled || authSignupMode;
+    $('loginUserId').type = authEnabled ? 'email' : 'text';
+    ['loginNameField', 'loginRoleField', 'loginDeptField'].forEach((id) => {
+      $(id).style.display = profileFieldsVisible ? '' : 'none';
+    });
+    $('loginName').required = authEnabled ? authSignupMode : true;
+    $('loginRole').required = authEnabled ? authSignupMode : true;
+    $('btnForgotPassword').style.display = authEnabled && !authSignupMode ? '' : 'none';
+    $('loginForm').classList.toggle('hidden', resetRequestOpen || Boolean(passwordRecoverySession));
+    $('passwordResetRequestForm').classList.toggle('hidden', !resetRequestOpen);
+    $('passwordResetCompleteForm').classList.toggle('hidden', !passwordRecoverySession);
+  }
 
   function loadUsersList() {
     try {
@@ -46,6 +71,8 @@
   function renderAuthView() {
     const gate = $('homeLoginGate');
     const ws = $('homeWorkspace');
+    $('approvalPill').hidden = !currentUser;
+    $('btnCloseCrew').hidden = !currentUser;
 
     if (currentUser) {
       gate.style.display = 'none';
@@ -75,6 +102,7 @@
         $('recentUsersWrap').style.display = 'none';
       }
     }
+    applyAuthPresentation();
   }
 
   function signInUser(user) {
@@ -132,11 +160,64 @@
 
   $('btnAuthMode').addEventListener('click', () => {
     authSignupMode = !authSignupMode;
-    $('loginName').required = authEnabled && authSignupMode;
     $('btnAuthSubmit').textContent = authSignupMode ? 'Create account →' : 'Sign In →';
     $('btnAuthMode').textContent = authSignupMode ? 'Back to sign in' : 'Create account';
     $('loginPassword').autocomplete = authSignupMode ? 'new-password' : 'current-password';
     $('authNotice').textContent = '';
+    applyAuthPresentation();
+  });
+
+  $('btnForgotPassword').addEventListener('click', () => {
+    resetRequestOpen = true;
+    $('resetRequestEmail').value = $('loginUserId').value.trim();
+    $('authNotice').textContent = '';
+    applyAuthPresentation();
+  });
+
+  $('btnCancelForgot').addEventListener('click', () => {
+    resetRequestOpen = false;
+    applyAuthPresentation();
+  });
+
+  $('passwordResetRequestForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submit = e.currentTarget.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      await api('/api/auth', { action: 'recover', email: $('resetRequestEmail').value.trim().toLowerCase() });
+      resetRequestOpen = false;
+      $('authNotice').textContent = 'If an account exists for that email, a password reset link has been sent.';
+      applyAuthPresentation();
+    } catch (err) {
+      $('authNotice').textContent = err.message;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  $('passwordResetCompleteForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const password = $('resetNewPassword').value;
+    if (password !== $('resetConfirmPassword').value) {
+      $('authNotice').textContent = 'The passwords do not match.';
+      return;
+    }
+    const submit = e.currentTarget.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      await api('/api/auth', { action: 'updatePassword', ...passwordRecoverySession, password });
+      passwordRecoverySession = null;
+      $('resetNewPassword').value = '';
+      $('resetConfirmPassword').value = '';
+      $('authNotice').textContent = 'Password updated. You are now signed in.';
+      applyAuthPresentation();
+      await loadAuthenticatedUser();
+      if (currentUser) await loadWorkspaceState();
+    } catch (err) {
+      $('authNotice').textContent = err.message;
+    } finally {
+      submit.disabled = false;
+    }
   });
 
   $('loginForm').addEventListener('submit', async (e) => {
@@ -160,10 +241,10 @@
       if (result.needsEmailConfirmation) {
         $('authNotice').textContent = 'Check your email to confirm the account, then sign in.';
         authSignupMode = false;
-        $('loginName').required = false;
         $('btnAuthSubmit').textContent = 'Sign In →';
         $('btnAuthMode').textContent = 'Create account';
         $('loginPassword').autocomplete = 'current-password';
+        applyAuthPresentation();
         return;
       }
       await loadAuthenticatedUser();
@@ -423,6 +504,75 @@
     return data;
   }
 
+  function renderReportHistory(reports) {
+    const owned = (reports || []).filter((report) => report.owner_id === currentUser?.id);
+    $('reportHistoryList').innerHTML = reports?.length
+      ? reports.map((report) => `
+          <div class="project-item">
+            <div class="project-item-top">
+              <a class="report-link" href="/api/reports/${encodeURIComponent(report.id)}" target="_blank" rel="noopener"><strong>${esc(report.title)} · v${report.version}</strong></a>
+              <span class="pill ${report.owner_id === currentUser?.id ? 'ok' : 'pending'}">${report.owner_id === currentUser?.id ? 'Created by you' : 'Shared with you'}</span>
+            </div>
+            <div class="project-meta"><span>Period: ${esc(report.reporting_period)}</span><span>${esc(new Date(report.created_at).toLocaleString())}</span></div>
+            ${report.approved_at ? `<div class="muted small">Approved by ${esc(report.approved_by || 'project approver')}</div>` : '<div class="muted small">Not approved</div>'}
+          </div>`).join('')
+      : '<p class="muted small">No saved reports yet. Generate a report from Pilot &amp; Export.</p>';
+    $('shareReportSelect').innerHTML = owned.length
+      ? '<option value="">Select a report version</option>' + owned.map((report) => `<option value="${esc(report.id)}">${esc(report.title)} · ${esc(report.reporting_period)} · v${report.version}</option>`).join('')
+      : '<option value="">Generate a report first</option>';
+    $('shareReportForm').style.display = owned.length ? '' : 'none';
+  }
+
+  async function loadReportHistory() {
+    if (!authEnabled || !currentUser) {
+      $('shareReportForm').style.display = 'none';
+      $('reportHistoryList').innerHTML = '<p class="muted small">Sign in with Supabase to view and share saved report versions.</p>';
+      return;
+    }
+    const data = await api('/api/reports');
+    renderReportHistory(data.reports);
+  }
+
+  async function loadEnterpriseIntelligence() {
+    if (!authEnabled || !currentUser) {
+      $('enterpriseIntelOutput').innerHTML = '<div class="muted small">Sign in with your Supabase account to load portfolio history.</div>';
+      return;
+    }
+    try {
+      const data = await api('/api/enterprise-intelligence');
+      $('enterpriseIntelOutput').innerHTML = `
+        <div class="intel-card"><div class="muted small">Projects with saved history</div><div class="kpi-val">${data.projectCount}</div></div>
+        <div class="intel-card"><div class="muted small">Saved report versions</div><div class="kpi-val">${data.reportCount}</div></div>
+        <div class="intel-card"><div class="muted small">Reporting periods</div><div class="kpi-val">${data.reportingPeriodCount}</div></div>
+        <div class="intel-card"><div class="muted small">Open review flags</div><div class="kpi-val" style="color:var(--warn);">${data.openFlags}</div></div>
+        <div class="intel-card"><div class="muted small">Awaiting sign-off</div><div class="kpi-val">${data.awaitingApproval}</div></div>
+        <div class="intel-card"><div class="muted small">Average citation coverage</div><div class="kpi-val">${data.averageCitationCoverage == null ? '—' : `${data.averageCitationCoverage}%`}</div></div>
+        ${data.projects.map((project) => `<div class="intel-card"><div class="flag-head"><strong>${esc(project.projectTitle || 'Project')}</strong><span class="pill ${String(project.rag || '').toLowerCase()}">${esc(project.rag || 'Status n/a')}</span></div><div class="muted small">${esc(project.reportingPeriod || 'No period')} · ${project.openFlags || 0} open flag(s)</div></div>`).join('')}
+      `;
+    } catch (err) {
+      $('enterpriseIntelOutput').innerHTML = `<div class="intel-card" role="alert">Could not load portfolio history: ${esc(err.message)}</div>`;
+    }
+  }
+
+  $('btnRefreshEnterpriseIntel').addEventListener('click', loadEnterpriseIntelligence);
+
+  $('shareReportForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const reportId = $('shareReportSelect').value;
+    if (!reportId) return;
+    const button = $('btnShareReport');
+    button.disabled = true;
+    $('reportShareStatus').textContent = 'Sharing report…';
+    try {
+      const result = await api(`/api/reports/${encodeURIComponent(reportId)}/share`, { email: $('shareReportEmail').value.trim() });
+      $('reportShareStatus').textContent = result.message || 'Report shared.';
+    } catch (err) {
+      $('reportShareStatus').textContent = err.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   $('flagsList').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-flag]');
     if (!btn) return;
@@ -491,14 +641,17 @@
       window.open('/report', '_blank');
       return;
     }
-    const res = await fetch('/api/report', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ state }),
-    });
-    const html = await res.text();
-    const blob = new Blob([html], { type: 'text/html' });
-    window.open(URL.createObjectURL(blob), '_blank');
+    const reportWindow = window.open('about:blank', '_blank');
+    try {
+      const report = await api('/api/report', { state });
+      const blob = new Blob([report.html], { type: 'text/html' });
+      if (reportWindow) reportWindow.location = URL.createObjectURL(blob);
+      await loadReportHistory();
+      await loadEnterpriseIntelligence();
+    } catch (err) {
+      if (reportWindow) reportWindow.close();
+      alert(err.message);
+    }
   });
 
   $('btnCloseCrew').addEventListener('click', async () => {
@@ -754,11 +907,11 @@
         dept: auth.user.department || '',
         id: auth.user.id,
       } : null;
-      $('loginName').required = authSignupMode;
     } else {
       $('loginPassword').required = false;
       $('btnAuthMode').style.display = 'none';
     }
+    applyAuthPresentation();
     renderAuthView();
     updateStepBar();
   }
@@ -796,6 +949,7 @@
       state = userSavedState;
       renderState();
     }
+    await Promise.all([loadReportHistory(), loadEnterpriseIntelligence()]);
   }
 
   Promise.resolve().then(async () => {

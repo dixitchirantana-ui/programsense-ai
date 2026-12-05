@@ -22,12 +22,14 @@ node crew.js
 
 The app can use Supabase Auth and Postgres for user accounts and project history. Without the Supabase environment variables, local development keeps using the lightweight browser profile flow.
 
-1. Create a Supabase project and run [`supabase-schema.sql`](supabase-schema.sql) in its SQL Editor. The migration is safe to rerun after a partial attempt. It creates owner-scoped project, JSONB snapshot, and source-file metadata tables, enables row-level security, and creates a private Storage bucket.
-2. In Supabase Auth, configure email/password sign-in and your site's allowed redirect URLs. Disable email confirmation only if you explicitly want accounts to become active immediately.
+1. Create a Supabase project and run [`supabase-schema.sql`](supabase-schema.sql) in its SQL Editor. The migration is safe to rerun after a partial attempt. It creates owner-scoped project, snapshot, report-version, report-sharing, and source-file tables, enables row-level security, and creates a private Storage bucket.
+2. In Supabase Auth, configure email/password sign-in and add `https://programsense-ai.vercel.app` to the allowed redirect URLs for account confirmation and password recovery.
 3. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Vercel's server environment variables. Database and Storage requests use the signed-in user's JWT, so Supabase row-level security remains enabled and no service-role key is required.
-4. After the schema is applied, set `SUPABASE_ENABLED=true` in Vercel and redeploy. The sign-in form switches to Supabase account creation/sign-in, generated project states are saved as timestamped reporting snapshots, and uploaded source files are stored in the private bucket.
+4. After the schema is applied, set `SUPABASE_ENABLED=true` in Vercel and redeploy. The sign-in form switches to Supabase account creation/sign-in, generated project states are saved as timestamped reporting snapshots, explicit report generations are versioned, and uploaded source files are stored in the private bucket.
 
 Each saved state mutation creates a snapshot, preserving the analysis and approval history. Supabase credentials are optional for local-only mode; durable shared history requires the schema, both connection variables, and the activation flag.
+
+Report versions are immutable and can be shared read-only with another existing account by email. Sharing a report does not expose the project's working snapshots or uploaded source files. The home dashboard summarizes the signed-in user's stored portfolio history. Password recovery uses Supabase Auth email links; add the production app URL to Supabase's Auth redirect allowlist.
 
 Your browser opens on `http://127.0.0.1:4747`:
 1. **Start**: Run **Offline** (no network, deterministic local RAG) or enter a Gemini API key (in memory only, never written to disk). Pick a synthetic demo project (**Project Meridian — ERP Cloud Migration** or **Project Aegis — IAM & SSO Modernization**) or drop a folder of your own `.json`/`.csv`/`.md` exports.
