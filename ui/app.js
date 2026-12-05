@@ -14,6 +14,7 @@
   let modelKeyConfigured = false;
   let configuredModel = 'gemini-3.5-flash-lite';
   let geminiConnected = false;
+  let crewRunning = false;
 
   const $ = (id) => document.getElementById(id);
 
@@ -349,7 +350,8 @@
   function isStepUnlocked(step) {
     if (!currentUser) return step === 'home';
     if (step === 'home' || step === 'start') return true;
-    if (step === 'crew' || step === 'review') return Boolean(state);
+    if (step === 'crew') return Boolean(state || crewRunning);
+    if (step === 'review') return Boolean(state);
     if (step === 'compare' || step === 'pilot') return Boolean(state && state.humanHandoff && state.humanHandoff.approved);
     return false;
   }
@@ -588,6 +590,89 @@
     return data;
   }
 
+  async function runCrewWithProgress(payload) {
+    if (!isVercelMode) {
+      const data = await api('/api/run', payload);
+      state = data.state;
+      renderState();
+      setStep('crew');
+      return;
+    }
+
+    crewRunning = true;
+    updateStepBar();
+    $('crewConsole').textContent = '';
+    setStep('crew');
+    document.querySelectorAll('.agent-card').forEach((card) => card.classList.remove('active', 'done'));
+    try {
+      const response = await fetch('/api/run-stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        let message = 'Could not launch the Context Crew.';
+        try { message = (await response.json()).error || message; } catch (_) {}
+        throw new Error(message);
+      }
+      if (!response.body) throw new Error('Live progress is not supported by this browser. Refresh and try again.');
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let finalState = null;
+      const processEvents = () => {
+        const blocks = buffer.split(/\r?\n\r?\n/);
+        buffer = blocks.pop() || '';
+        for (const block of blocks) {
+          const line = block.split(/\r?\n/).find((part) => part.startsWith('data:'));
+          if (!line) continue;
+          const event = JSON.parse(line.slice(5).trim());
+          if (event.type === 'start') {
+            $('crewConsole').insertAdjacentHTML('beforeend', `<div class="log-line"><span class="log-ag">[CREW]</span> Starting sequential analysis for ${esc(event.project)}…</div>`);
+          } else if (event.type === 'log') {
+            const entry = event.entry;
+            const current = String(entry.agent || '').toUpperCase();
+            const cards = [...document.querySelectorAll('.agent-card')];
+            const order = ['INTAKE', 'HARVESTER', 'LIBRARIAN', 'CURATOR', 'ANALYST'];
+            const index = order.indexOf(current);
+            cards.forEach((card, i) => {
+              card.classList.toggle('done', index >= 0 && i < index);
+              card.classList.toggle('active', index >= 0 && i === index);
+            });
+            $('crewConsole').insertAdjacentHTML('beforeend', `<div class="log-line"><span class="log-ag">[${esc(current)}]</span> ${esc(entry.message)}</div>`);
+            $('crewConsole').scrollTop = $('crewConsole').scrollHeight;
+          } else if (event.type === 'complete') {
+            finalState = event.state;
+          } else if (event.type === 'error') {
+            throw new Error(event.error || 'The Context Crew could not complete the run.');
+          }
+        }
+      };
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        processEvents();
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) { buffer += '\n\n'; processEvents(); }
+      if (!finalState) throw new Error('The crew connection ended before the report was saved. Please try again.');
+      state = finalState;
+      document.querySelectorAll('.agent-card').forEach((card) => { card.classList.remove('active'); card.classList.add('done'); });
+      renderState();
+      setStep('crew');
+    } catch (err) {
+      $('crewConsole').insertAdjacentHTML('beforeend', `<div class="log-line" role="alert"><span class="log-ag">[ERROR]</span> ${esc(err.message)}</div>`);
+      $('crewConsole').scrollTop = $('crewConsole').scrollHeight;
+      throw err;
+    } finally {
+      crewRunning = false;
+      updateStepBar();
+    }
+  }
+
   function renderReportHistory(reports) {
     const owned = (reports || []).filter((report) => report.owner_id === currentUser?.id);
     $('reportHistoryList').innerHTML = reports?.length
@@ -680,6 +765,8 @@
   });
 
   $('btnRunCrew').addEventListener('click', async () => {
+    const button = $('btnRunCrew');
+    const status = $('crewLaunchStatus');
     let offline = $('offlineToggle').checked;
     if (offline && hasGeminiKey()) {
       const useGemini = window.confirm('Offline mode is selected. Use the Gemini API for this run instead? Choose Cancel to continue offline.');
@@ -688,29 +775,33 @@
         offline = false;
       }
     }
-    if (!offline && !geminiConnected) {
-      if (!await verifyGeminiConnection()) return;
-    }
+    button.disabled = true;
+    status.textContent = offline ? 'Launching the offline crew…' : 'Checking the online model before launch…';
     try {
-      const data = await api('/api/run', {
+      if (!offline && !geminiConnected && !await verifyGeminiConnection()) {
+        status.textContent = 'Model connection failed. Check the message above and try again, or select Run Offline.';
+        return;
+      }
+      status.textContent = 'Crew is running in sequence. Live agent output is shown on the next screen.';
+      await runCrewWithProgress({
         teamId: selectedTeamId,
         uploadedFiles,
         apiKey: $('apiKeyInput').value.trim(),
         offline,
       });
-      state = data.state;
       if (state.latestRun?.mode === 'gemini') {
         geminiConnected = true;
         refreshModelConnectionStatus();
       }
-      renderState();
-      setStep('crew');
+      status.textContent = 'Crew completed. Review the agent logs and analysis.';
     } catch (err) {
+      status.textContent = `Crew launch failed: ${err.message}`;
       if (/gemini/i.test(err.message)) {
         geminiConnected = false;
         setModelConnectionStatus('error', err.message);
       }
-      alert(err.message);
+    } finally {
+      button.disabled = false;
     }
   });
 
@@ -767,9 +858,6 @@
       printStarted = true;
       setTimeout(() => { if (!reportWindow.closed) reportWindow.print(); }, 250);
     };
-    if (printAfterOpen) {
-      reportWindow.addEventListener('load', startPrint, { once: true });
-    }
     if (boot && !boot.vercelMode) {
       reportWindow.location = '/report';
       if (printAfterOpen) setTimeout(startPrint, 2500);
@@ -780,7 +868,7 @@
       reportWindow.document.open();
       reportWindow.document.write(report.html);
       reportWindow.document.close();
-      if (printAfterOpen) setTimeout(startPrint, 1200);
+      if (printAfterOpen) setTimeout(startPrint, 900);
       await loadReportHistory();
       await loadEnterpriseIntelligence();
     } catch (err) {
@@ -796,6 +884,9 @@
   $('btnSaveReportPdf').addEventListener('click', async () => {
     await openGeneratedReport({ printAfterOpen: true });
   });
+  $('btnSaveStatusPdf').addEventListener('click', async () => {
+    await openGeneratedReport({ printAfterOpen: true });
+  });
 
   $('btnCloseCrew').addEventListener('click', async () => {
     await api('/api/close', {});
@@ -804,16 +895,56 @@
 
   // Folder upload
   $('btnPickFolder').addEventListener('click', () => $('folderInput').click());
-  $('folderInput').addEventListener('change', async (e) => {
-    const files = Array.from(e.target.files || []);
+  async function loadProjectFiles(files) {
     const map = {};
+    let ignored = 0;
     for (const f of files) {
       if (/\.(json|csv|md|txt)$/i.test(f.name)) {
-        map[f.name] = await f.text();
-      }
+        map[f.webkitRelativePath || f.name] = await f.text();
+      } else ignored += 1;
     }
     uploadedFiles = map;
-    $('uploadStatus').textContent = `Loaded ${Object.keys(map).length} files from folder.`;
+    $('uploadStatus').textContent = map && Object.keys(map).length
+      ? `Loaded ${Object.keys(map).length} project file(s)${ignored ? `; ignored ${ignored} unsupported file(s)` : ''}. These files will be used for this run.`
+      : 'No supported .json, .csv, .md, or .txt files found. Select a project export folder and try again.';
+  }
+  $('folderInput').addEventListener('change', async (e) => {
+    await loadProjectFiles(Array.from(e.target.files || []));
+    e.target.value = '';
+  });
+
+  async function readDroppedEntry(entry) {
+    if (entry.isFile) {
+      return new Promise((resolve) => entry.file((file) => resolve([file]), () => resolve([])));
+    }
+    if (!entry.isDirectory) return [];
+    const reader = entry.createReader();
+    const children = [];
+    while (true) {
+      const batch = await new Promise((resolve) => reader.readEntries(resolve, () => resolve([])));
+      if (!batch.length) break;
+      children.push(...batch);
+    }
+    const nested = await Promise.all(children.map(readDroppedEntry));
+    return nested.flat();
+  }
+
+  const dropZone = $('dropZone');
+  ['dragenter', 'dragover'].forEach((eventName) => dropZone.addEventListener(eventName, (e) => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+  }));
+  ['dragleave', 'drop'].forEach((eventName) => dropZone.addEventListener(eventName, (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+  }));
+  dropZone.addEventListener('drop', async (e) => {
+    const items = Array.from(e.dataTransfer?.items || []);
+    const entries = items.map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
+    const files = entries.length
+      ? (await Promise.all(entries.map(readDroppedEntry))).flat()
+      : Array.from(e.dataTransfer?.files || []);
+    await loadProjectFiles(files);
   });
 
   function renderVisualDashboard() {

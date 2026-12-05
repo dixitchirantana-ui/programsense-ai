@@ -184,6 +184,8 @@ body.dark .team-card.selected { background: rgba(56,189,248,0.12); }
 .dropzone {
   border: 1px dashed var(--border); border-radius: 8px; padding: 14px; text-align: center; font-size: 13px; background: var(--surface);
 }
+.dropzone.dragover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.dropzone:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .action-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .agents-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
 .agent-card {
@@ -191,6 +193,7 @@ body.dark .team-card.selected { background: rgba(56,189,248,0.12); }
 }
 .agent-card.done { border-color: var(--ok); background: #f0fdf4; }
 body.dark .agent-card.done { background: rgba(52,211,153,0.12); }
+.agent-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
 .ag-name { font-weight: 700; font-size: 13px; }
 .ag-desc { display: none; position: absolute; z-index: 70; left: 0; top: calc(100% + 6px); width: min(300px, calc(100vw - 48px)); padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); box-shadow: 0 8px 20px rgba(15,23,42,.18); font-size: 12px; font-weight: 400; line-height: 1.45; }
 .agent-card:hover .ag-desc, .agent-card:focus .ag-desc, .agent-card:focus-within .ag-desc { display: block; }

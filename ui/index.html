@@ -304,7 +304,7 @@
           <h2>2. Select Enterprise Project Data</h2>
           <p class="muted">Pick a synthetic demo project or drop your own folder of <code>.json</code>, <code>.csv</code>, <code>.md</code> exports.</p>
           <div id="teamCards" class="team-list"></div>
-          <div id="dropZone" class="dropzone">
+          <div id="dropZone" class="dropzone" role="group" tabindex="0" aria-label="Add project export files">
             <input id="folderInput" type="file" webkitdirectory directory multiple hidden />
             <div>Drop a folder of project exports here, or <button id="btnPickFolder" class="link-btn" type="button">browse folder</button></div>
             <div id="uploadStatus" class="muted small"></div>
@@ -323,6 +323,7 @@
             <span><b>Curator</b> traces decisions, flags issues, and prepares human sign-off.</span>
             <span><b>Analyst</b> drafts blind and source-grounded reports with citations.</span>
           </span><span class="muted"> (Intake → Harvester → Librarian → Curator → Analyst) will index records and prepare your review.</span>
+          <div id="crewLaunchStatus" class="muted small" role="status" aria-live="polite"></div>
         </div>
         <button id="btnRunCrew" class="btn primary">Launch Context Crew →</button>
       </div>
@@ -416,7 +417,8 @@
           </div>
           <div id="groundedOutput" class="draft-body"></div>
           <div id="missingStillBox" class="missing-box"></div>
-          <div style="margin-top:14px; display:flex; justify-content:flex-end;">
+          <div style="margin-top:14px; display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+            <button id="btnSaveStatusPdf" class="btn" type="button">Print / Save Status Report as PDF</button>
             <button id="btnToPilot" class="btn primary" type="button">Proceed to 5. Pilot &amp; Export →</button>
           </div>
         </div>

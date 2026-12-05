@@ -199,6 +199,45 @@ module.exports = async (req, res) => {
       return;
     }
 
+    if (req.method === 'POST' && urlPath === '/api/run-stream') {
+      const body = await readJsonBody(req);
+      const apiKey = typeof body.apiKey === 'string' && body.apiKey.trim()
+        ? body.apiKey.trim()
+        : (body.offline ? '' : process.env.GEMINI_API_KEY || '');
+      const team = DEMO_TEAMS[body.teamId] || DEMO_TEAMS.meridian;
+
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      const emit = (event) => {
+        if (!res.destroyed && !res.writableEnded) res.write(`data: ${JSON.stringify(event)}\n\n`);
+      };
+      emit({ type: 'start', project: team.name });
+      try {
+        const state = await runFullPipeline({
+          cwd: ROOT_DIR,
+          dataDir: team.dir,
+          uploadedFiles: body.uploadedFiles || null,
+          outDir,
+          apiKey: body.offline ? '' : apiKey,
+          model: body.model || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+          question: body.question || 'Draft the executive status report for this period.',
+          onLog: (entry) => emit({ type: 'log', entry }),
+        });
+        state.teamKey = team.id;
+        await saveIfAuthenticated(authUser, team.id, state);
+        if (authUser && body.uploadedFiles) await supabase.saveSourceFiles(authUser.id, state.projectId, body.uploadedFiles, authUser.accessToken);
+        emit({ type: 'complete', state });
+      } catch (err) {
+        emit({ type: 'error', error: err.message || 'Crew run failed.' });
+      } finally {
+        res.end();
+      }
+      return;
+    }
+
     if (req.method === 'POST' && urlPath === '/api/run') {
       const body = await readJsonBody(req);
       const apiKey = typeof body.apiKey === 'string' && body.apiKey.trim()
