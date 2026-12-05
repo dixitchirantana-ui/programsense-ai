@@ -43,15 +43,12 @@
   function renderAuthView() {
     const gate = $('homeLoginGate');
     const ws = $('homeWorkspace');
-    const badge = $('userBadge');
-    const switchBtn = $('btnSwitchUser');
 
     if (currentUser) {
       gate.style.display = 'none';
       ws.style.display = 'block';
-      badge.style.display = 'inline-block';
-      switchBtn.style.display = 'inline-block';
-      badge.textContent = `${currentUser.name} (${currentUser.role})`;
+      $('settingsName').textContent = currentUser.name;
+      $('settingsProfileInfo').textContent = `${currentUser.role}${currentUser.dept ? ` · ${currentUser.dept}` : ''} · ${currentUser.userId}`;
       $('homeWelcomeTitle').textContent = `Welcome, ${currentUser.name}`;
       $('homeWelcomeSub').textContent = `${currentUser.role}${currentUser.dept ? ` · ${currentUser.dept}` : ''} · Signed in as ${currentUser.userId}`;
       if (!$('approverInput').value) {
@@ -60,8 +57,8 @@
     } else {
       gate.style.display = 'block';
       ws.style.display = 'none';
-      badge.style.display = 'none';
-      switchBtn.style.display = 'none';
+      $('settingsName').textContent = 'Guest User';
+      $('settingsProfileInfo').textContent = 'Not signed in';
 
       const recent = loadUsersList();
       if (recent.length > 0) {
@@ -84,8 +81,44 @@
     $('approverInput').value = `${user.name}, ${user.role}`;
     renderAuthView();
     renderHomeProjects();
+    renderVisualDashboard();
     if (state) renderState();
   }
+
+  function logoutUser() {
+    currentUser = null;
+    localStorage.removeItem('ps_current_user');
+    state = null;
+    $('approvalPill').textContent = 'Not Run';
+    $('approvalPill').className = 'pill pending';
+    $('settingsMenu').classList.add('hidden');
+    renderAuthView();
+    setStep('home');
+  }
+
+  $('btnSettingsGear').addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('settingsMenu').classList.toggle('hidden');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#settingsMenu') && !e.target.closest('#btnSettingsGear')) {
+      $('settingsMenu').classList.add('hidden');
+    }
+  });
+
+  $('darkModeToggle').addEventListener('change', (e) => {
+    const isDark = e.target.checked;
+    document.body.classList.toggle('dark', isDark);
+    localStorage.setItem('ps_dark_mode', isDark ? '1' : '0');
+  });
+
+  if (localStorage.getItem('ps_dark_mode') === '1') {
+    document.body.classList.add('dark');
+    $('darkModeToggle').checked = true;
+  }
+
+  $('btnSettingsLogout').addEventListener('click', logoutUser);
 
   $('loginForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -102,16 +135,6 @@
     if (!btn) return;
     const found = loadUsersList().find((u) => u.userId === btn.dataset.quickUser);
     if (found) signInUser(found);
-  });
-
-  $('btnSwitchUser').addEventListener('click', () => {
-    currentUser = null;
-    localStorage.removeItem('ps_current_user');
-    state = null;
-    $('approvalPill').textContent = 'Not Run';
-    $('approvalPill').className = 'pill pending';
-    renderAuthView();
-    setStep('home');
   });
 
   function setStep(step) {
@@ -281,6 +304,7 @@
       $('approverInput').value = `${currentUser.name}, ${currentUser.role}`;
     }
     saveUserState(state);
+    renderVisualDashboard();
     $('signOffStatus').textContent = state.humanHandoff.approved
       ? `Signed at ${state.humanHandoff.approvedAt}`
       : 'Requires PM name + exception scope.';
@@ -423,6 +447,64 @@
     $('uploadStatus').textContent = `Loaded ${Object.keys(map).length} files from folder.`;
   });
 
+  function renderVisualDashboard() {
+    if (!boot || !boot.teams) return;
+    const teams = boot.teams;
+    const redCount = teams.filter((t) => String(t.rag).toLowerCase() === 'red').length;
+    const amberCount = teams.filter((t) => String(t.rag).toLowerCase() === 'amber').length;
+    const greenCount = teams.filter((t) => String(t.rag).toLowerCase() === 'green').length;
+    const openFlags = state ? (state.reviewFlags || []).filter((f) => f.status === 'Open').length : 4;
+    const roiVal = state?.pilotMetrics?.roi?.netAnnualBenefit ?? 4368;
+
+    $('kpiGrid').innerHTML = `
+      <div class="kpi-card"><div class="muted small">Active Projects</div><div class="kpi-val">${teams.length}</div></div>
+      <div class="kpi-card"><div class="muted small">At-Risk / Red Projects</div><div class="kpi-val" style="color:var(--bad);">${redCount}</div></div>
+      <div class="kpi-card"><div class="muted small">Open Review Flags</div><div class="kpi-val" style="color:var(--warn);">${openFlags}</div></div>
+      <div class="kpi-card"><div class="muted small">Est. Annualized ROI</div><div class="kpi-val" style="color:var(--ok);">$${roiVal.toLocaleString()}</div></div>
+    `;
+
+    const total = Math.max(1, teams.length);
+    const circ = 2 * Math.PI * 36;
+    const redDash = (redCount / total) * circ;
+    const amberDash = (amberCount / total) * circ;
+    const greenDash = (greenCount / total) * circ;
+
+    $('ragChartWrap').innerHTML = `
+      <svg width="104" height="104" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="36" fill="none" stroke="var(--border)" stroke-width="14"/>
+        <circle cx="50" cy="50" r="36" fill="none" stroke="var(--bad)" stroke-width="14" stroke-dasharray="${redDash} ${circ}" transform="rotate(-90 50 50)"/>
+        <circle cx="50" cy="50" r="36" fill="none" stroke="var(--warn)" stroke-width="14" stroke-dasharray="${amberDash} ${circ}" stroke-dashoffset="${-redDash}" transform="rotate(-90 50 50)"/>
+        <circle cx="50" cy="50" r="36" fill="none" stroke="var(--ok)" stroke-width="14" stroke-dasharray="${greenDash} ${circ}" stroke-dashoffset="${-(redDash + amberDash)}" transform="rotate(-90 50 50)"/>
+        <text x="50" y="54" text-anchor="middle" font-size="14" font-weight="800" fill="var(--text)">${teams.length}</text>
+      </svg>
+      <div class="small">
+        <div><strong style="color:var(--bad);">● Red:</strong> ${redCount} project(s)</div>
+        <div><strong style="color:var(--warn);">● Amber:</strong> ${amberCount} project(s)</div>
+        <div><strong style="color:var(--ok);">● Green:</strong> ${greenCount} project(s)</div>
+      </div>
+    `;
+
+    const bars = [
+      { label: 'Workstreams Grounded', pct: state ? 100 : 85, color: 'var(--accent)' },
+      { label: 'Citation Coverage', pct: state?.latestRun?.citationCoverage ?? 83, color: 'var(--ok)' },
+      { label: 'Human Sign-Off', pct: state?.humanHandoff?.approved ? 100 : 25, color: 'var(--warn)' },
+    ];
+    $('readinessChartWrap').innerHTML = `
+      <div style="width:100%;">
+        ${bars
+          .map(
+            (b) => `<div style="margin-bottom:10px;">
+              <div class="project-meta"><span>${esc(b.label)}</span><strong>${b.pct}%</strong></div>
+              <div style="height:8px;background:var(--surface);border:1px solid var(--border);border-radius:999px;overflow:hidden;margin-top:4px;">
+                <div style="width:${b.pct}%;height:100%;background:${b.color};border-radius:999px;"></div>
+              </div>
+            </div>`
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
   function populateDateFilterOptions(teams) {
     const sel = $('homeDateFilter');
     const uniqueDates = [...new Set(teams.map((t) => t.lastUpdated).filter(Boolean))].sort().reverse();
@@ -527,6 +609,7 @@
     if (res.hasKey) $('offlineToggle').checked = false;
     populateDateFilterOptions(res.teams);
     renderHomeProjects();
+    renderVisualDashboard();
     $('teamCards').innerHTML = res.teams
       .map(
         (t) => `<div class="team-card ${t.id === selectedTeamId ? 'selected' : ''}" data-team="${t.id}">
