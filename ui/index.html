@@ -198,6 +198,24 @@
           </div>
           <div class="card">
             <div class="card-head">
+              <div>
+                <h3>Project Template Review</h3>
+                <div class="muted small">Ask Gemini to review template coverage against this project’s source records. Answers cite the available evidence.</div>
+              </div>
+            </div>
+            <form id="templateReviewForm" class="template-chat-form">
+              <label class="field">
+                <span>Question about your project template</span>
+                <input id="templateReviewQuestion" type="text" required placeholder="Which sections are missing from the status template?" />
+              </label>
+              <button id="btnTemplateReview" class="btn primary" type="submit">Review templates</button>
+            </form>
+            <div id="templateReviewChat" class="template-chat" aria-live="polite">
+              <p class="muted small">Run the Context Crew first, then ask about templates and reporting coverage.</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
               <div><h3>Enterprise Intelligence</h3><div class="muted small">Portfolio metrics summarized from stored project history.</div></div>
               <button id="btnRefreshEnterpriseIntel" class="btn small" type="button">Refresh</button>
             </div>
