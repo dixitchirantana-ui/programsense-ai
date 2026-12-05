@@ -83,7 +83,10 @@ h1 { font-size: 22px; }
 .pill.warn, .pill.pending, .pill.amber { background: #fffbeb; color: var(--warn); border-color: #fde68a; }
 .pill.red { background: #fef2f2; color: var(--bad); border-color: #fecaca; }
 
-/* Home Page */
+/* Home Page & Login */
+.login-card { max-width: 680px; margin: 24px auto; }
+.login-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.login-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; margin-top: 6px; }
 .home-hero {
   display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
   background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);

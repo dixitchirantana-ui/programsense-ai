@@ -37,6 +37,8 @@
       <button class="step" data-step="pilot">5. Pilot &amp; Export</button>
     </nav>
     <div class="top-actions">
+      <span id="userBadge" class="pill" style="display:none;"></span>
+      <button id="btnSwitchUser" class="btn small" style="display:none;">Switch User</button>
       <span id="approvalPill" class="pill pending">Not Run</span>
       <button id="btnCloseCrew" class="btn danger small">Close Crew</button>
     </div>
@@ -45,59 +47,120 @@
   <main class="container">
     <!-- STEP 0: HOME -->
     <section id="panel-home" class="panel active">
-      <div class="home-hero card">
-        <div class="home-hero-left">
-          <svg class="logo-svg" width="52" height="52" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="40" height="40" rx="10" fill="url(#psGradHero)"/>
+      <!-- USER LOGIN / PROFILE CAPTURE -->
+      <div id="homeLoginGate" class="card login-card">
+        <div class="home-hero-left" style="margin-bottom:16px;">
+          <svg class="logo-svg" width="48" height="48" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="40" height="40" rx="10" fill="url(#psGradLogin)"/>
             <path d="M20 7L31 12V20.5C31 26.8 26.3 31.9 20 33.5C13.7 31.9 9 26.8 9 20.5V12L20 7Z" stroke="#FFFFFF" stroke-width="2" fill="rgba(255,255,255,0.12)"/>
             <circle cx="15" cy="18" r="2.2" fill="#FFFFFF"/>
             <circle cx="25" cy="18" r="2.2" fill="#FFFFFF"/>
             <circle cx="20" cy="25.5" r="2.2" fill="#34D399"/>
             <path d="M15 18L25 18M15 18L20 25.5M25 18L20 25.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
             <defs>
-              <linearGradient id="psGradHero" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+              <linearGradient id="psGradLogin" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
                 <stop stop-color="#0284C7"/>
                 <stop offset="1" stop-color="#1D4ED8"/>
               </linearGradient>
             </defs>
           </svg>
           <div>
-            <h1>ProgramSense AI Workspace</h1>
-            <p class="muted" style="margin:0;">Select an active enterprise project to review recent updates, verify citations, and draft a human-approved executive status report.</p>
+            <h1>Sign In to ProgramSense AI</h1>
+            <p class="muted" style="margin:0;">Each user has a separate workspace for projects, review sign-offs, and pilot metrics.</p>
           </div>
         </div>
-        <button id="btnGoSetup" class="btn">+ Upload / New Project</button>
+
+        <form id="loginForm" class="login-grid">
+          <label class="field">
+            <span>Work Email / User ID *</span>
+            <input id="loginUserId" type="text" required placeholder="e.g., priya.sharma@company.com" />
+          </label>
+          <label class="field">
+            <span>Full Name *</span>
+            <input id="loginName" type="text" required placeholder="e.g., Priya Sharma" />
+          </label>
+          <label class="field">
+            <span>Role *</span>
+            <select id="loginRole">
+              <option value="Program Manager">Program Manager</option>
+              <option value="PMO Lead">PMO Lead</option>
+              <option value="Workstream Lead">Workstream Lead</option>
+              <option value="Executive Sponsor">Executive Sponsor</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Portfolio / Department</span>
+            <input id="loginDept" type="text" placeholder="e.g., Enterprise Cloud & ERP" />
+          </label>
+          <div class="login-actions">
+            <button type="submit" class="btn primary">Continue to My Workspace →</button>
+          </div>
+        </form>
+
+        <div id="recentUsersWrap" style="margin-top:16px; display:none;">
+          <div class="muted small" style="margin-bottom:6px;">Quick Switch (Saved Local Profiles):</div>
+          <div id="recentUsersList" class="row-gap"></div>
+        </div>
       </div>
 
-      <div class="home-grid">
-        <!-- LEFT SIDE: PROJECTS LIST + FILTERS -->
-        <div class="card home-sidebar">
-          <div class="card-head">
-            <h3>Your Projects</h3>
-            <span id="projectCountBadge" class="muted small"></span>
+      <!-- SIGNED-IN HOME WORKSPACE -->
+      <div id="homeWorkspace" style="display:none;">
+        <div class="home-hero card">
+          <div class="home-hero-left">
+            <svg class="logo-svg" width="52" height="52" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="40" height="40" rx="10" fill="url(#psGradHero)"/>
+              <path d="M20 7L31 12V20.5C31 26.8 26.3 31.9 20 33.5C13.7 31.9 9 26.8 9 20.5V12L20 7Z" stroke="#FFFFFF" stroke-width="2" fill="rgba(255,255,255,0.12)"/>
+              <circle cx="15" cy="18" r="2.2" fill="#FFFFFF"/>
+              <circle cx="25" cy="18" r="2.2" fill="#FFFFFF"/>
+              <circle cx="20" cy="25.5" r="2.2" fill="#34D399"/>
+              <path d="M15 18L25 18M15 18L20 25.5M25 18L20 25.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+              <defs>
+                <linearGradient id="psGradHero" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#0284C7"/>
+                  <stop offset="1" stop-color="#1D4ED8"/>
+                </linearGradient>
+              </defs>
+            </svg>
+            <div>
+              <h1 id="homeWelcomeTitle">ProgramSense AI Workspace</h1>
+              <p id="homeWelcomeSub" class="muted" style="margin:0;">Select an active enterprise project to review recent updates, verify citations, and draft a human-approved executive status report.</p>
+            </div>
           </div>
-          <div class="filter-stack">
-            <label class="field">
-              <span>Filter by Project Name</span>
-              <input id="homeNameFilter" type="text" placeholder="Search project name..." />
-            </label>
-            <label class="field">
-              <span>Filter by Recent Date</span>
-              <select id="homeDateFilter">
-                <option value="all">All Recent Dates</option>
-                <option value="7d">Last 7 Days</option>
-                <option value="14d">Last 14 Days</option>
-                <option value="30d">Last 30 Days</option>
-              </select>
-            </label>
+          <div class="row-gap">
+            <button id="btnGoSetup" class="btn">+ Upload / New Project</button>
           </div>
-          <div id="homeProjectList" class="project-list"></div>
         </div>
 
-        <!-- RIGHT SIDE: SELECTED PROJECT DETAIL -->
-        <div class="card highlight-card home-detail">
-          <div id="homeProjectDetail">
-            <p class="muted">Select a project on the left to inspect its details.</p>
+        <div class="home-grid">
+          <!-- LEFT SIDE: PROJECTS LIST + FILTERS -->
+          <div class="card home-sidebar">
+            <div class="card-head">
+              <h3>Your Projects</h3>
+              <span id="projectCountBadge" class="muted small"></span>
+            </div>
+            <div class="filter-stack">
+              <label class="field">
+                <span>Filter by Project Name</span>
+                <input id="homeNameFilter" type="text" placeholder="Search project name..." />
+              </label>
+              <label class="field">
+                <span>Filter by Recent Date</span>
+                <select id="homeDateFilter">
+                  <option value="all">All Recent Dates</option>
+                  <option value="7d">Last 7 Days</option>
+                  <option value="14d">Last 14 Days</option>
+                  <option value="30d">Last 30 Days</option>
+                </select>
+              </label>
+            </div>
+            <div id="homeProjectList" class="project-list"></div>
+          </div>
+
+          <!-- RIGHT SIDE: SELECTED PROJECT DETAIL -->
+          <div class="card highlight-card home-detail">
+            <div id="homeProjectDetail">
+              <p class="muted">Select a project on the left to inspect its details.</p>
+            </div>
           </div>
         </div>
       </div>

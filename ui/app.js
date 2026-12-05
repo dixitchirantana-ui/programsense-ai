@@ -3,8 +3,116 @@
   let state = null;
   let selectedTeamId = 'meridian';
   let uploadedFiles = null;
+  let currentUser = null;
 
   const $ = (id) => document.getElementById(id);
+
+  function loadUsersList() {
+    try {
+      return JSON.parse(localStorage.getItem('ps_users_list') || '[]');
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveUserProfile(user) {
+    const list = loadUsersList().filter((u) => u.userId !== user.userId);
+    list.unshift(user);
+    localStorage.setItem('ps_users_list', JSON.stringify(list.slice(0, 8)));
+    localStorage.setItem('ps_current_user', JSON.stringify(user));
+  }
+
+  function saveUserState(s) {
+    if (!currentUser || !s) return;
+    try {
+      localStorage.setItem(`ps_state_${currentUser.userId}`, JSON.stringify(s));
+    } catch (_) {
+      // Ignore storage quota errors
+    }
+  }
+
+  function loadUserState(userId) {
+    try {
+      const raw = localStorage.getItem(`ps_state_${userId}`);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function renderAuthView() {
+    const gate = $('homeLoginGate');
+    const ws = $('homeWorkspace');
+    const badge = $('userBadge');
+    const switchBtn = $('btnSwitchUser');
+
+    if (currentUser) {
+      gate.style.display = 'none';
+      ws.style.display = 'block';
+      badge.style.display = 'inline-block';
+      switchBtn.style.display = 'inline-block';
+      badge.textContent = `${currentUser.name} (${currentUser.role})`;
+      $('homeWelcomeTitle').textContent = `Welcome, ${currentUser.name}`;
+      $('homeWelcomeSub').textContent = `${currentUser.role}${currentUser.dept ? ` · ${currentUser.dept}` : ''} · Signed in as ${currentUser.userId}`;
+      if (!$('approverInput').value) {
+        $('approverInput').value = `${currentUser.name}, ${currentUser.role}`;
+      }
+    } else {
+      gate.style.display = 'block';
+      ws.style.display = 'none';
+      badge.style.display = 'none';
+      switchBtn.style.display = 'none';
+
+      const recent = loadUsersList();
+      if (recent.length > 0) {
+        $('recentUsersWrap').style.display = 'block';
+        $('recentUsersList').innerHTML = recent
+          .map(
+            (u) => `<button type="button" class="btn small" data-quick-user="${esc(u.userId)}">${esc(u.name)} (${esc(u.role)})</button>`
+          )
+          .join('');
+      } else {
+        $('recentUsersWrap').style.display = 'none';
+      }
+    }
+  }
+
+  function signInUser(user) {
+    currentUser = user;
+    saveUserProfile(user);
+    state = loadUserState(user.userId);
+    $('approverInput').value = `${user.name}, ${user.role}`;
+    renderAuthView();
+    renderHomeProjects();
+    if (state) renderState();
+  }
+
+  $('loginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const userId = $('loginUserId').value.trim().toLowerCase();
+    const name = $('loginName').value.trim();
+    const role = $('loginRole').value;
+    const dept = $('loginDept').value.trim();
+    if (!userId || !name) return;
+    signInUser({ userId, name, role, dept, lastLogin: new Date().toISOString() });
+  });
+
+  $('recentUsersList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-quick-user]');
+    if (!btn) return;
+    const found = loadUsersList().find((u) => u.userId === btn.dataset.quickUser);
+    if (found) signInUser(found);
+  });
+
+  $('btnSwitchUser').addEventListener('click', () => {
+    currentUser = null;
+    localStorage.removeItem('ps_current_user');
+    state = null;
+    $('approvalPill').textContent = 'Not Run';
+    $('approvalPill').className = 'pill pending';
+    renderAuthView();
+    setStep('home');
+  });
 
   function setStep(step) {
     document.querySelectorAll('.step').forEach((b) => b.classList.toggle('active', b.dataset.step === step));
@@ -169,7 +277,10 @@
     }
     if (state.humanHandoff.approverName) {
       $('approverInput').value = state.humanHandoff.approverName;
+    } else if (currentUser) {
+      $('approverInput').value = `${currentUser.name}, ${currentUser.role}`;
     }
+    saveUserState(state);
     $('signOffStatus').textContent = state.humanHandoff.approved
       ? `Signed at ${state.humanHandoff.approvedAt}`
       : 'Requires PM name + exception scope.';
@@ -405,6 +516,12 @@
   });
 
   // Boot
+  try {
+    const saved = localStorage.getItem('ps_current_user');
+    if (saved) currentUser = JSON.parse(saved);
+  } catch (_) {}
+  renderAuthView();
+
   api('/api/state').then((res) => {
     boot = res;
     if (res.hasKey) $('offlineToggle').checked = false;
@@ -427,8 +544,12 @@
       document.querySelectorAll('.team-card').forEach((c) => c.classList.toggle('selected', c.dataset.team === selectedTeamId));
       renderHomeProjects();
     });
+    const userSavedState = currentUser ? loadUserState(currentUser.userId) : null;
     if (res.state) {
       state = res.state;
+      renderState();
+    } else if (userSavedState) {
+      state = userSavedState;
       renderState();
     }
   });
