@@ -14,6 +14,8 @@
   document.querySelectorAll('.step').forEach((b) => {
     b.addEventListener('click', () => setStep(b.dataset.step));
   });
+  $('brandHomeLink').addEventListener('click', () => setStep('home'));
+  $('btnGoSetup').addEventListener('click', () => setStep('start'));
 
   function esc(str) {
     return String(str || '')
@@ -77,7 +79,7 @@
         const b = pos[e.target];
         if (!a || !b) return '';
         const hot = citedSet.has(e.source) && citedSet.has(e.target);
-        return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${hot ? '#38bdf8' : '#334155'}" stroke-width="${hot ? 2 : 1}" opacity="${hot ? 0.9 : 0.45}" />`;
+        return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${hot ? '#0284c7' : '#cbd5e1'}" stroke-width="${hot ? 2.2 : 1.1}" opacity="${hot ? 0.95 : 0.7}" />`;
       })
       .join('');
 
@@ -85,10 +87,10 @@
       .map((n) => {
         const p = pos[n.id];
         const cited = citedSet.has(n.id);
-        const fill = cited ? '#38bdf8' : n.id.startsWith('D') ? '#a78bfa' : n.id.startsWith('W') ? '#fbbf24' : '#34d399';
+        const fill = cited ? '#0284c7' : n.id.startsWith('D') ? '#7c3aed' : n.id.startsWith('W') ? '#d97706' : '#059669';
         return `<g class="g-node" data-cite="${n.id}" style="cursor:pointer;">
-          <circle cx="${p.x}" cy="${p.y}" r="${cited ? 18 : 14}" fill="${fill}" opacity="${cited ? 1 : 0.72}" stroke="${cited ? '#ffffff' : 'none'}" stroke-width="2" />
-          <text x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="#0b1120">${n.id}</text>
+          <circle cx="${p.x}" cy="${p.y}" r="${cited ? 18 : 14}" fill="${fill}" opacity="${cited ? 1 : 0.82}" stroke="${cited ? '#0f172a' : '#ffffff'}" stroke-width="2" />
+          <text x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">${n.id}</text>
         </g>`;
       })
       .join('');
@@ -310,10 +312,104 @@
     $('uploadStatus').textContent = `Loaded ${Object.keys(map).length} files from folder.`;
   });
 
+  function populateDateFilterOptions(teams) {
+    const sel = $('homeDateFilter');
+    const uniqueDates = [...new Set(teams.map((t) => t.lastUpdated).filter(Boolean))].sort().reverse();
+    const baseOpts = [
+      '<option value="all">All Recent Dates</option>',
+      '<option value="7d">Last 7 Days</option>',
+      '<option value="14d">Last 14 Days</option>',
+      '<option value="30d">Last 30 Days</option>',
+    ];
+    const dateOpts = uniqueDates.map((d) => `<option value="date:${d}">Date: ${esc(d)}</option>`);
+    sel.innerHTML = baseOpts.concat(dateOpts).join('');
+  }
+
+  function renderHomeProjects() {
+    if (!boot || !boot.teams) return;
+    const nameQ = ($('homeNameFilter').value || '').trim().toLowerCase();
+    const dateVal = $('homeDateFilter').value || 'all';
+    const refDate = new Date('2026-12-06');
+
+    const sorted = [...boot.teams].sort((a, b) => String(b.lastUpdated || '').localeCompare(String(a.lastUpdated || '')));
+    const filtered = sorted.filter((t) => {
+      if (nameQ && !t.name.toLowerCase().includes(nameQ)) return false;
+      if (dateVal === 'all') return true;
+      if (dateVal.startsWith('date:')) return t.lastUpdated === dateVal.slice(5);
+      const days = parseInt(dateVal, 10);
+      if (!Number.isNaN(days) && t.lastUpdated) {
+        const diff = (refDate - new Date(t.lastUpdated)) / (1000 * 60 * 60 * 24);
+        return diff <= days;
+      }
+      return true;
+    });
+
+    $('projectCountBadge').textContent = `${filtered.length} of ${boot.teams.length}`;
+    $('homeProjectList').innerHTML = filtered.length
+      ? filtered
+          .map((t) => {
+            const ragClass = String(t.rag || 'amber').toLowerCase();
+            return `<div class="project-item ${t.id === selectedTeamId ? 'selected' : ''}" data-home-team="${t.id}">
+              <div class="project-item-top">
+                <strong>${esc(t.name)}</strong>
+                <span class="pill ${ragClass}">${esc(t.rag || 'Amber')}</span>
+              </div>
+              <div class="project-meta">
+                <span>Updated: <strong>${esc(t.lastUpdated || 'Recent')}</strong></span>
+                <span>Period: ${esc(t.reportingPeriod || '2026-W49')}</span>
+              </div>
+            </div>`;
+          })
+          .join('')
+      : '<p class="muted small">No projects match your name/date filter.</p>';
+
+    const active = boot.teams.find((t) => t.id === selectedTeamId) || filtered[0];
+    if (active) {
+      const ragClass = String(active.rag || 'amber').toLowerCase();
+      $('homeProjectDetail').innerHTML = `
+        <div class="card-head">
+          <h2>${esc(active.name)}</h2>
+          <span class="pill ${ragClass}">Overall ${esc(active.rag || 'Amber')}</span>
+        </div>
+        <p class="muted">${esc(active.description)}</p>
+        <div class="detail-stats">
+          <div class="detail-stat"><div class="muted small">Recent Update</div><strong>${esc(active.lastUpdated || '2026-12-05')}</strong></div>
+          <div class="detail-stat"><div class="muted small">Reporting Period</div><strong>${esc(active.reportingPeriod || '2026-W49')}</strong></div>
+          <div class="detail-stat"><div class="muted small">Program Owner</div><strong>${esc(active.owner || 'PMO Lead')}</strong></div>
+        </div>
+        <div class="row-gap">
+          <button id="btnHomeLaunchOffline" class="btn primary" type="button">Run Context Crew (Offline) →</button>
+          <button id="btnHomeConfigure" class="btn" type="button">Configure API Key / Upload →</button>
+        </div>
+      `;
+      $('btnHomeLaunchOffline').addEventListener('click', async () => {
+        const data = await api('/api/run', { teamId: active.id, offline: true });
+        state = data.state;
+        renderState();
+        setStep('crew');
+      });
+      $('btnHomeConfigure').addEventListener('click', () => {
+        setStep('start');
+      });
+    }
+  }
+
+  $('homeNameFilter').addEventListener('input', renderHomeProjects);
+  $('homeDateFilter').addEventListener('change', renderHomeProjects);
+  $('homeProjectList').addEventListener('click', (e) => {
+    const item = e.target.closest('[data-home-team]');
+    if (!item) return;
+    selectedTeamId = item.dataset.homeTeam;
+    document.querySelectorAll('.team-card').forEach((c) => c.classList.toggle('selected', c.dataset.team === selectedTeamId));
+    renderHomeProjects();
+  });
+
   // Boot
   api('/api/state').then((res) => {
     boot = res;
     if (res.hasKey) $('offlineToggle').checked = false;
+    populateDateFilterOptions(res.teams);
+    renderHomeProjects();
     $('teamCards').innerHTML = res.teams
       .map(
         (t) => `<div class="team-card ${t.id === selectedTeamId ? 'selected' : ''}" data-team="${t.id}">
@@ -329,6 +425,7 @@
       uploadedFiles = null;
       $('uploadStatus').textContent = '';
       document.querySelectorAll('.team-card').forEach((c) => c.classList.toggle('selected', c.dataset.team === selectedTeamId));
+      renderHomeProjects();
     });
     if (res.state) {
       state = res.state;

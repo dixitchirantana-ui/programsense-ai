@@ -3,3 +3,5 @@
 context/
 node_modules/
 *.log
+
+.vercel

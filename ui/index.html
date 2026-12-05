@@ -8,15 +8,29 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <div class="logo">PS</div>
+    <div class="brand" id="brandHomeLink" style="cursor:pointer;">
+      <svg class="logo-svg" width="38" height="38" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="ProgramSense AI Logo">
+        <rect width="40" height="40" rx="10" fill="url(#psGrad)"/>
+        <path d="M20 7L31 12V20.5C31 26.8 26.3 31.9 20 33.5C13.7 31.9 9 26.8 9 20.5V12L20 7Z" stroke="#FFFFFF" stroke-width="2" fill="rgba(255,255,255,0.12)"/>
+        <circle cx="15" cy="18" r="2.2" fill="#FFFFFF"/>
+        <circle cx="25" cy="18" r="2.2" fill="#FFFFFF"/>
+        <circle cx="20" cy="25.5" r="2.2" fill="#34D399"/>
+        <path d="M15 18L25 18M15 18L20 25.5M25 18L20 25.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+        <defs>
+          <linearGradient id="psGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#0284C7"/>
+            <stop offset="1" stop-color="#1D4ED8"/>
+          </linearGradient>
+        </defs>
+      </svg>
       <div>
         <div class="title">ProgramSense AI</div>
-        <div class="subtitle">Source-Grounded Executive Status Drafting · Local Crew (127.0.0.1)</div>
+        <div class="subtitle">Source-Grounded Executive Status Drafting</div>
       </div>
     </div>
     <nav class="stepbar" id="stepbar">
-      <button class="step active" data-step="start">1. Start</button>
+      <button class="step active" data-step="home">0. Home</button>
+      <button class="step" data-step="start">1. Setup</button>
       <button class="step" data-step="crew">2. Crew &amp; Graph</button>
       <button class="step" data-step="review">3. Review &amp; Approve</button>
       <button class="step" data-step="compare">4. Blind vs Grounded</button>
@@ -29,8 +43,68 @@
   </header>
 
   <main class="container">
+    <!-- STEP 0: HOME -->
+    <section id="panel-home" class="panel active">
+      <div class="home-hero card">
+        <div class="home-hero-left">
+          <svg class="logo-svg" width="52" height="52" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="40" height="40" rx="10" fill="url(#psGradHero)"/>
+            <path d="M20 7L31 12V20.5C31 26.8 26.3 31.9 20 33.5C13.7 31.9 9 26.8 9 20.5V12L20 7Z" stroke="#FFFFFF" stroke-width="2" fill="rgba(255,255,255,0.12)"/>
+            <circle cx="15" cy="18" r="2.2" fill="#FFFFFF"/>
+            <circle cx="25" cy="18" r="2.2" fill="#FFFFFF"/>
+            <circle cx="20" cy="25.5" r="2.2" fill="#34D399"/>
+            <path d="M15 18L25 18M15 18L20 25.5M25 18L20 25.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+            <defs>
+              <linearGradient id="psGradHero" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0284C7"/>
+                <stop offset="1" stop-color="#1D4ED8"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div>
+            <h1>ProgramSense AI Workspace</h1>
+            <p class="muted" style="margin:0;">Select an active enterprise project to review recent updates, verify citations, and draft a human-approved executive status report.</p>
+          </div>
+        </div>
+        <button id="btnGoSetup" class="btn">+ Upload / New Project</button>
+      </div>
+
+      <div class="home-grid">
+        <!-- LEFT SIDE: PROJECTS LIST + FILTERS -->
+        <div class="card home-sidebar">
+          <div class="card-head">
+            <h3>Your Projects</h3>
+            <span id="projectCountBadge" class="muted small"></span>
+          </div>
+          <div class="filter-stack">
+            <label class="field">
+              <span>Filter by Project Name</span>
+              <input id="homeNameFilter" type="text" placeholder="Search project name..." />
+            </label>
+            <label class="field">
+              <span>Filter by Recent Date</span>
+              <select id="homeDateFilter">
+                <option value="all">All Recent Dates</option>
+                <option value="7d">Last 7 Days</option>
+                <option value="14d">Last 14 Days</option>
+                <option value="30d">Last 30 Days</option>
+              </select>
+            </label>
+          </div>
+          <div id="homeProjectList" class="project-list"></div>
+        </div>
+
+        <!-- RIGHT SIDE: SELECTED PROJECT DETAIL -->
+        <div class="card highlight-card home-detail">
+          <div id="homeProjectDetail">
+            <p class="muted">Select a project on the left to inspect its details.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- STEP 1: START -->
-    <section id="panel-start" class="panel active">
+    <section id="panel-start" class="panel">
       <div class="grid-2">
         <div class="card">
           <h2>1. Model or Offline Mode</h2>
