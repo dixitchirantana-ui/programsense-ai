@@ -135,6 +135,17 @@ body.dark .pill.warn, body.dark .pill.pending, body.dark .pill.amber { backgroun
 body.dark .pill.red { background: rgba(248,113,113,0.16); color: #fca5a5; border-color: rgba(248,113,113,0.45); }
 .pill.bad { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
 body.dark .pill.bad { background: rgba(248,113,113,0.16); color: #fca5a5; border-color: rgba(248,113,113,0.45); }
+.model-connection-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 8px 0 4px; }
+.model-connection { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.model-connection-icon { color: var(--muted); font-size: 15px; line-height: 1; }
+.model-connection.connected, .model-connection.connected .model-connection-icon { color: var(--ok); }
+.model-connection.error, .model-connection.error .model-connection-icon { color: var(--bad); }
+.model-connection.pending, .model-connection.pending .model-connection-icon { color: var(--warn); }
+.agent-info { display: inline-block; position: relative; color: var(--text); font-weight: 700; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
+.agent-info-tooltip { display: none; position: absolute; z-index: 60; left: 0; bottom: calc(100% + 10px); width: min(340px, calc(100vw - 48px)); padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); box-shadow: 0 12px 30px rgba(15, 23, 42, .2); font-size: 12px; font-weight: 400; line-height: 1.45; }
+.agent-info-tooltip strong { display: block; margin-bottom: 8px; font-size: 13px; }
+.agent-info-tooltip span { display: block; margin-top: 6px; }
+.agent-info:hover .agent-info-tooltip, .agent-info:focus .agent-info-tooltip, .agent-info:focus-within .agent-info-tooltip { display: block; }
 
 /* Home Page & Login */
 .login-card { max-width: 680px; margin: 24px auto; }
@@ -176,12 +187,20 @@ body.dark .team-card.selected { background: rgba(56,189,248,0.12); }
 .action-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .agents-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
 .agent-card {
-  background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: help;
 }
 .agent-card.done { border-color: var(--ok); background: #f0fdf4; }
 body.dark .agent-card.done { background: rgba(52,211,153,0.12); }
 .ag-name { font-weight: 700; font-size: 13px; }
-.ag-desc { font-size: 12px; color: var(--muted); }
+.ag-desc { display: none; position: absolute; z-index: 70; left: 0; top: calc(100% + 6px); width: min(300px, calc(100vw - 48px)); padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); box-shadow: 0 8px 20px rgba(15,23,42,.18); font-size: 12px; font-weight: 400; line-height: 1.45; }
+.agent-card:hover .ag-desc, .agent-card:focus .ag-desc, .agent-card:focus-within .ag-desc { display: block; }
+.category-tag { display: inline-block; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 11px; font-weight: 650; }
+.template-chat-form { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
+.template-chat-form .field { margin: 0; }
+.template-chat { display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; margin-top: 14px; }
+.template-chat-message { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.template-chat-message.user { align-self: flex-end; max-width: 90%; background: rgba(2,132,199,.08); }
+.template-chat-message.assistant { width: 100%; }
 .console {
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
   padding: 12px; height: 380px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 12px; color: var(--text);
@@ -231,4 +250,5 @@ body.dark .missing-box { background: rgba(251,191,36,0.12); border-color: rgba(2
 .dashboard-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 @media (max-width: 960px) {
   .grid-2, .agents-strip, .home-grid, .kpi-grid, .intel-grid { grid-template-columns: 1fr; }
+  .template-chat-form { grid-template-columns: 1fr; }
 }

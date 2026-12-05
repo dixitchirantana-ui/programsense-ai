@@ -5,7 +5,7 @@ const path = require('path');
 
 const { ROOT_DIR, loadAllSpecs } = require('../lib/specs');
 const { runFullPipeline, computePilotRoi } = require('../lib/pipeline');
-const { runAnalyst } = require('../lib/analyst');
+const { runAnalyst, testGeminiConnection, reviewProjectTemplates } = require('../lib/analyst');
 const { buildStandaloneReportHtml } = require('../lib/report');
 const { DEMO_TEAMS } = require('../lib/server');
 const { generatePastDataIntelligence } = require('../lib/intelligence');
@@ -70,7 +70,24 @@ module.exports = async (req, res) => {
 
   try {
     if (urlPath === '/api/config' && req.method === 'GET') {
-      return sendJson(res, 200, { authEnabled: supabase.enabled });
+      return sendJson(res, 200, {
+        authEnabled: supabase.enabled,
+        vercelMode: true,
+        modelKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
+        model: process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite',
+      });
+    }
+
+    if (urlPath === '/api/model-status' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      if (body.offline) return sendJson(res, 400, { error: 'Turn off offline mode to test Gemini.' });
+      const apiKey = typeof body.apiKey === 'string' && body.apiKey.trim()
+        ? body.apiKey.trim()
+        : process.env.GEMINI_API_KEY || '';
+      return sendJson(res, 200, await testGeminiConnection({
+        apiKey,
+        model: body.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite',
+      }));
     }
 
     if (urlPath === '/api/auth' && req.method === 'POST') {
@@ -118,6 +135,24 @@ module.exports = async (req, res) => {
     if (supabase.enabled && !urlPath.startsWith('/api/auth') && urlPath !== '/api/config') {
       authUser = await authenticateRequest(req, res);
       if (!authUser) return sendJson(res, 401, { error: 'Please sign in again to continue.' });
+    }
+
+    if (req.method === 'POST' && urlPath === '/api/template-review') {
+      const body = await readJsonBody(req);
+      const question = String(body.question || '').trim();
+      if (!body.state || !question) return sendJson(res, 400, { error: 'A project analysis and template question are required.' });
+      const apiKey = body.offline ? '' : (typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey.trim() : process.env.GEMINI_API_KEY || '');
+      const answer = await reviewProjectTemplates({
+        state: body.state,
+        question,
+        programCategory: String(body.programCategory || 'Unclassified'),
+        apiKey,
+        model: body.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite',
+      });
+      const item = { question, answer, createdAt: new Date().toISOString() };
+      body.state.templateReviewHistory = [...(body.state.templateReviewHistory || []), item].slice(-40);
+      await saveIfAuthenticated(authUser, body.state.teamKey, body.state);
+      return sendJson(res, 200, { ok: true, answer, state: body.state });
     }
 
     if (req.method === 'GET' && urlPath === '/api/state') {
@@ -217,7 +252,7 @@ module.exports = async (req, res) => {
       };
 
       const specs = loadAllSpecs(ROOT_DIR);
-      const apiKey = typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey.trim() : '';
+      const apiKey = typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey.trim() : (body.offline ? '' : process.env.GEMINI_API_KEY || '');
       const analyst = await runAnalyst({
         intake: state.intake,
         facts: state.facts,
@@ -263,7 +298,7 @@ module.exports = async (req, res) => {
       if (!question) return sendJson(res, 400, { error: 'Question is required.' });
 
       const specs = loadAllSpecs(ROOT_DIR);
-      const apiKey = typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey.trim() : '';
+      const apiKey = typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey.trim() : (body.offline ? '' : process.env.GEMINI_API_KEY || '');
       const analyst = await runAnalyst({
         intake: state.intake,
         facts: state.facts,

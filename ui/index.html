@@ -230,6 +230,10 @@
                 <input id="homeNameFilter" type="text" placeholder="Search project name..." />
               </label>
               <label class="field">
+                <span>Filter by Program Category</span>
+                <select id="homeCategoryFilter"><option value="all">All Program Categories</option></select>
+              </label>
+              <label class="field">
                 <span>Filter by Recent Date</span>
                 <select id="homeDateFilter">
                   <option value="all">All Recent Dates</option>
@@ -257,11 +261,19 @@
       <div class="grid-2">
         <div class="card">
           <h2>1. Model or Offline Mode</h2>
-          <p class="muted">Your key stays in memory for this session only and is never written to disk. Or run offline with deterministic local RAG + scripted synthesis.</p>
+          <p class="muted">Use the Vercel server key or enter your own Gemini key for this session. A short test prompt verifies the selected model; the key is never sent to the browser from Vercel or saved to disk.</p>
           <label class="field">
-            <span>Gemini API Key (optional)</span>
-            <input id="apiKeyInput" type="password" placeholder="AIza... (leave blank for offline mode)" autocomplete="off" />
+            <span>Gemini API Key (optional if configured in Vercel)</span>
+            <input id="apiKeyInput" type="password" placeholder="Enter a session key or leave blank to use Vercel's key" autocomplete="off" />
           </label>
+          <div class="model-connection-row">
+            <div id="modelConnectionStatus" class="model-connection" role="status" aria-live="polite">
+              <span id="modelConnectionIcon" class="model-connection-icon" aria-hidden="true">●</span>
+              <span id="modelConnectionText">Gemini connection not checked</span>
+            </div>
+            <button id="btnTestGemini" class="btn small" type="button">Test Gemini connection</button>
+          </div>
+          <p class="muted small">The test sends “Reply only with OK” to Gemini and uses a small amount of API quota.</p>
           <div class="row-gap">
             <label class="checkbox">
               <input id="offlineToggle" type="checkbox" checked />
@@ -285,7 +297,14 @@
       <div class="card action-bar">
         <div>
           <strong>Ready to build context?</strong>
-          <span class="muted">The 5-agent crew (Intake → Harvester → Librarian → Curator → Analyst) will index records and prepare your review.</span>
+          <span class="muted">The </span><span class="agent-info" tabindex="0" aria-describedby="agentInfoTooltip">5-agent crew<span id="agentInfoTooltip" class="agent-info-tooltip" role="tooltip">
+            <strong>What each agent does</strong>
+            <span><b>Intake</b> finds and classifies project exports.</span>
+            <span><b>Harvester</b> normalizes records into facts with source references.</span>
+            <span><b>Librarian</b> indexes the charter, tracks period changes, and links related records.</span>
+            <span><b>Curator</b> traces decisions, flags issues, and prepares human sign-off.</span>
+            <span><b>Analyst</b> drafts blind and source-grounded reports with citations.</span>
+          </span><span class="muted"> (Intake → Harvester → Librarian → Curator → Analyst) will index records and prepare your review.</span>
         </div>
         <button id="btnRunCrew" class="btn primary">Launch Context Crew →</button>
       </div>
@@ -408,8 +427,9 @@
           <div id="roiSummary" class="roi-box"></div>
           <div class="row-gap" style="margin-top:16px;">
             <button id="btnOpenReport" type="button" class="btn primary">Open Standalone report.html ↗</button>
+            <button id="btnSaveReportPdf" type="button" class="btn">Print / Save as PDF</button>
           </div>
-          <p class="muted small" style="margin-top:12px;">All outputs are saved locally in <code>./context/</code>: <code>facts.json</code>, <code>definitions.json</code>, <code>decisions/W1.md</code>, <code>graph.json</code>, <code>context.md</code>, <code>runs.json</code>, and <code>report.html</code>.</p>
+          <p id="artifactStorageNote" class="muted small" style="margin-top:12px;">Outputs are available in your report and can be saved as PDF.</p>
         </div>
       </div>
     </section>

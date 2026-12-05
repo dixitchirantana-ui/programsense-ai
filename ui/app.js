@@ -9,16 +9,69 @@
   let authSignupMode = false;
   let resetRequestOpen = false;
   let passwordRecoverySession = null;
+  let isVercelMode = true;
+  let modelKeyConfigured = false;
+  let configuredModel = 'gemini-2.5-flash-lite';
+  let geminiConnected = false;
 
   const $ = (id) => document.getElementById(id);
 
-  const recoveryParams = new URLSearchParams(window.location.hash.slice(1));
-  if (recoveryParams.get('type') === 'recovery' && recoveryParams.get('access_token') && recoveryParams.get('refresh_token')) {
-    passwordRecoverySession = {
-      accessToken: recoveryParams.get('access_token'),
-      refreshToken: recoveryParams.get('refresh_token'),
-    };
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  function hasGeminiKey() {
+    return Boolean($('apiKeyInput').value.trim() || modelKeyConfigured);
+  }
+
+  function setModelConnectionStatus(kind, message) {
+    $('modelConnectionStatus').className = `model-connection${kind ? ` ${kind}` : ''}`;
+    $('modelConnectionText').textContent = message;
+    $('modelConnectionIcon').textContent = kind === 'connected' ? '✓' : kind === 'error' ? '!' : '●';
+  }
+
+  function refreshModelConnectionStatus() {
+    if (geminiConnected && !$('offlineToggle').checked) {
+      setModelConnectionStatus('connected', `Gemini connected · ${configuredModel} · Next: Launch Context Crew`);
+    } else if ($('offlineToggle').checked) {
+      setModelConnectionStatus('', hasGeminiKey() ? 'Offline selected · Gemini key available; choose API to test or launch' : 'Offline selected · No Gemini key configured');
+    } else if (hasGeminiKey()) {
+      setModelConnectionStatus('pending', 'Key available · Test the Gemini model connection');
+    } else {
+      setModelConnectionStatus('', 'No Gemini key · Choose offline mode or enter a session key');
+    }
+  }
+
+  async function verifyGeminiConnection() {
+    if (!hasGeminiKey()) {
+      setModelConnectionStatus('error', 'No Gemini key configured');
+      return false;
+    }
+    const button = $('btnTestGemini');
+    button.disabled = true;
+    button.textContent = 'Testing…';
+    setModelConnectionStatus('pending', `Testing ${configuredModel}…`);
+    try {
+      const result = await api('/api/model-status', {
+        apiKey: $('apiKeyInput').value.trim(),
+        model: configuredModel,
+        offline: false,
+      });
+      geminiConnected = true;
+      configuredModel = result.model || configuredModel;
+      refreshModelConnectionStatus();
+      return true;
+    } catch (err) {
+      geminiConnected = false;
+      setModelConnectionStatus('error', err.message || 'Gemini connection failed');
+      return false;
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Test Gemini connection';
+    }
+  }
+
+  const recoveryParams = new URLSearchParams(window.location.search);
+  const recoveryCode = recoveryParams.get('oobCode') || '';
+  if (recoveryParams.get('mode') === 'resetPassword' && recoveryCode) {
+    passwordRecoverySession = { oobCode: recoveryCode, email: '' };
+    history.replaceState(null, '', `${location.pathname}${location.hash}`);
   }
 
   function applyAuthPresentation() {
@@ -72,7 +125,7 @@
     const gate = $('homeLoginGate');
     const ws = $('homeWorkspace');
     $('approvalPill').hidden = !currentUser;
-    $('btnCloseCrew').hidden = !currentUser;
+    $('btnCloseCrew').hidden = !currentUser || isVercelMode;
 
     if (currentUser) {
       gate.style.display = 'none';
@@ -125,6 +178,7 @@
     currentUser = null;
     localStorage.removeItem('ps_current_user');
     state = null;
+    renderTemplateReviewHistory();
     $('approvalPill').textContent = 'Not Run';
     $('approvalPill').className = 'pill pending';
     $('settingsMenu').classList.add('hidden');
@@ -155,6 +209,29 @@
     document.body.classList.add('dark');
     $('darkModeToggle').checked = true;
   }
+
+  $('apiKeyInput').addEventListener('input', () => {
+    geminiConnected = false;
+    refreshModelConnectionStatus();
+  });
+
+  $('offlineToggle').addEventListener('change', () => {
+    geminiConnected = false;
+    refreshModelConnectionStatus();
+  });
+
+  $('btnTestGemini').addEventListener('click', async () => {
+    if ($('offlineToggle').checked) {
+      if (!hasGeminiKey()) {
+        refreshModelConnectionStatus();
+        return;
+      }
+      const useGemini = window.confirm('Use the Gemini API for a short connection check? This sends a small test prompt and uses a small amount of API quota.');
+      if (!useGemini) return;
+      $('offlineToggle').checked = false;
+    }
+    await verifyGeminiConnection();
+  });
 
   $('btnSettingsLogout').addEventListener('click', logoutUser);
 
@@ -206,13 +283,14 @@
     submit.disabled = true;
     try {
       await api('/api/auth', { action: 'updatePassword', ...passwordRecoverySession, password });
+      const recoveryEmail = passwordRecoverySession.email;
       passwordRecoverySession = null;
       $('resetNewPassword').value = '';
       $('resetConfirmPassword').value = '';
-      $('authNotice').textContent = 'Password updated. You are now signed in.';
+      $('authNotice').textContent = 'Password updated. Sign in with your new password.';
       applyAuthPresentation();
-      await loadAuthenticatedUser();
-      if (currentUser) await loadWorkspaceState();
+      $('loginUserId').value = recoveryEmail || '';
+      $('loginPassword').value = password;
     } catch (err) {
       $('authNotice').textContent = err.message;
     } finally {
@@ -248,6 +326,9 @@
         return;
       }
       await loadAuthenticatedUser();
+      if (result.needsEmailVerification) {
+        $('authNotice').textContent = 'Account created. Check your email to verify it. Verify before receiving shared reports.';
+      }
       if (currentUser) await loadWorkspaceState();
     } catch (err) {
       $('authNotice').textContent = err.message;
@@ -458,6 +539,7 @@
     saveUserState(state);
     updateStepBar();
     renderVisualDashboard();
+    renderTemplateReviewHistory();
     $('signOffStatus').textContent = state.humanHandoff.approved
       ? `Signed at ${state.humanHandoff.approvedAt}`
       : 'Requires PM name + exception scope.';
@@ -523,10 +605,24 @@
     $('shareReportForm').style.display = owned.length ? '' : 'none';
   }
 
+  function renderTemplateReviewHistory() {
+    const chat = $('templateReviewChat');
+    const messages = state?.templateReviewHistory || [];
+    if (!messages.length) {
+      chat.innerHTML = '<p class="muted small">Run the crew first, then ask about the templates and fields found in its source context.</p>';
+      return;
+    }
+    chat.innerHTML = messages.map((message) => `
+      <div class="template-chat-message user"><strong>You</strong><div>${esc(message.question)}</div></div>
+      <div class="template-chat-message assistant"><strong>Template review</strong><div>${renderMarkdownWithCitations(message.answer)}</div></div>
+    `).join('');
+    chat.scrollTop = chat.scrollHeight;
+  }
+
   async function loadReportHistory() {
     if (!authEnabled || !currentUser) {
       $('shareReportForm').style.display = 'none';
-      $('reportHistoryList').innerHTML = '<p class="muted small">Sign in with Supabase to view and share saved report versions.</p>';
+      $('reportHistoryList').innerHTML = '<p class="muted small">Sign in to view and share saved report versions.</p>';
       return;
     }
     const data = await api('/api/reports');
@@ -535,7 +631,7 @@
 
   async function loadEnterpriseIntelligence() {
     if (!authEnabled || !currentUser) {
-      $('enterpriseIntelOutput').innerHTML = '<div class="muted small">Sign in with your Supabase account to load portfolio history.</div>';
+      $('enterpriseIntelOutput').innerHTML = '<div class="muted small">Sign in to load portfolio history.</div>';
       return;
     }
     try {
@@ -582,16 +678,38 @@
   });
 
   $('btnRunCrew').addEventListener('click', async () => {
-    const offline = $('offlineToggle').checked || !$('apiKeyInput').value.trim();
-    const data = await api('/api/run', {
-      teamId: selectedTeamId,
-      uploadedFiles,
-      apiKey: $('apiKeyInput').value.trim(),
-      offline,
-    });
-    state = data.state;
-    renderState();
-    setStep('crew');
+    let offline = $('offlineToggle').checked;
+    if (offline && hasGeminiKey()) {
+      const useGemini = window.confirm('Offline mode is selected. Use the Gemini API for this run instead? Choose Cancel to continue offline.');
+      if (useGemini) {
+        $('offlineToggle').checked = false;
+        offline = false;
+      }
+    }
+    if (!offline && !geminiConnected) {
+      if (!await verifyGeminiConnection()) return;
+    }
+    try {
+      const data = await api('/api/run', {
+        teamId: selectedTeamId,
+        uploadedFiles,
+        apiKey: $('apiKeyInput').value.trim(),
+        offline,
+      });
+      state = data.state;
+      if (state.latestRun?.mode === 'gemini') {
+        geminiConnected = true;
+        refreshModelConnectionStatus();
+      }
+      renderState();
+      setStep('crew');
+    } catch (err) {
+      if (/gemini/i.test(err.message)) {
+        geminiConnected = false;
+        setModelConnectionStatus('error', err.message);
+      }
+      alert(err.message);
+    }
   });
 
   $('btnSignOff').addEventListener('click', async () => {
@@ -600,6 +718,7 @@
         approverName: $('approverInput').value,
         decisionException: $('exceptionInput').value,
         apiKey: $('apiKeyInput').value.trim(),
+        offline: $('offlineToggle').checked,
         state,
       });
       state = data.state;
@@ -614,6 +733,7 @@
     const data = await api('/api/ask', {
       question: $('questionInput').value,
       apiKey: $('apiKeyInput').value.trim(),
+      offline: $('offlineToggle').checked,
       state,
     });
     state = data.state;
@@ -635,23 +755,44 @@
     renderState();
   });
 
-  $('btnOpenReport').addEventListener('click', async () => {
+  async function openGeneratedReport({ printAfterOpen = false } = {}) {
     if (!state) return alert('Run the crew first.');
+    const reportWindow = window.open('about:blank', '_blank');
+    if (!reportWindow) return alert('Allow pop-ups for this site to open the report.');
+    let printStarted = false;
+    const startPrint = () => {
+      if (!printAfterOpen || printStarted) return;
+      printStarted = true;
+      setTimeout(() => { if (!reportWindow.closed) reportWindow.print(); }, 250);
+    };
+    if (printAfterOpen) {
+      reportWindow.addEventListener('load', startPrint, { once: true });
+    }
     if (boot && !boot.vercelMode) {
-      window.open('/report', '_blank');
+      reportWindow.location = '/report';
+      if (printAfterOpen) setTimeout(startPrint, 2500);
       return;
     }
-    const reportWindow = window.open('about:blank', '_blank');
     try {
       const report = await api('/api/report', { state });
-      const blob = new Blob([report.html], { type: 'text/html' });
-      if (reportWindow) reportWindow.location = URL.createObjectURL(blob);
+      reportWindow.document.open();
+      reportWindow.document.write(report.html);
+      reportWindow.document.close();
+      if (printAfterOpen) setTimeout(startPrint, 1200);
       await loadReportHistory();
       await loadEnterpriseIntelligence();
     } catch (err) {
-      if (reportWindow) reportWindow.close();
+      reportWindow.close();
       alert(err.message);
     }
+  }
+
+  $('btnOpenReport').addEventListener('click', async () => {
+    await openGeneratedReport();
+  });
+
+  $('btnSaveReportPdf').addEventListener('click', async () => {
+    await openGeneratedReport({ printAfterOpen: true });
   });
 
   $('btnCloseCrew').addEventListener('click', async () => {
@@ -793,6 +934,54 @@
     }
   });
 
+  $('templateReviewForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state) {
+      $('templateReviewChat').innerHTML = '<div class="template-chat-message assistant" role="alert">Run Context Crew first so the assistant can review this project’s source records.</div>';
+      return;
+    }
+    if ($('offlineToggle').checked && hasGeminiKey()) {
+      const useGemini = window.confirm('Use Gemini to review the project templates? This checks the connection and uses a small amount of API quota.');
+      if (!useGemini) return;
+      $('offlineToggle').checked = false;
+      refreshModelConnectionStatus();
+    }
+    if (!hasGeminiKey()) {
+      $('templateReviewChat').innerHTML = '<div class="template-chat-message assistant" role="alert">Connect Gemini in Model or Offline Mode to use template review chat.</div>';
+      return;
+    }
+    if (!geminiConnected && !await verifyGeminiConnection()) return;
+
+    const button = $('btnTemplateReview');
+    const question = $('templateReviewQuestion').value.trim();
+    if (!question) return;
+    const chat = $('templateReviewChat');
+    if (chat.querySelector('.muted')) chat.innerHTML = '';
+    chat.insertAdjacentHTML('beforeend', `<div class="template-chat-message user"><strong>You</strong><div>${esc(question)}</div></div>`);
+    button.disabled = true;
+    button.textContent = 'Reviewing…';
+    try {
+      const category = boot?.teams?.find((team) => team.id === (state.teamKey || selectedTeamId))?.programCategory || 'Unclassified';
+      const data = await api('/api/template-review', {
+        question,
+        programCategory: category,
+        apiKey: $('apiKeyInput').value.trim(),
+        offline: false,
+        state,
+      });
+      state = data.state;
+      renderTemplateReviewHistory();
+      $('templateReviewQuestion').value = '';
+      chat.scrollTop = chat.scrollHeight;
+      renderState();
+    } catch (err) {
+      chat.insertAdjacentHTML('beforeend', `<div class="template-chat-message assistant" role="alert">${esc(err.message)}</div>`);
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Review templates';
+    }
+  });
+
   function populateDateFilterOptions(teams) {
     const sel = $('homeDateFilter');
     const uniqueDates = [...new Set(teams.map((t) => t.lastUpdated).filter(Boolean))].sort().reverse();
@@ -806,9 +995,19 @@
     sel.innerHTML = baseOpts.concat(dateOpts).join('');
   }
 
+  function populateProgramCategoryOptions(teams) {
+    const sel = $('homeCategoryFilter');
+    const selected = sel.value || 'all';
+    const categories = [...new Set(teams.map((team) => team.programCategory).filter(Boolean))].sort();
+    sel.innerHTML = '<option value="all">All Program Categories</option>' + categories
+      .map((category) => `<option value="${esc(category)}">${esc(category)}</option>`).join('');
+    if (categories.includes(selected)) sel.value = selected;
+  }
+
   function renderHomeProjects() {
     if (!boot || !boot.teams) return;
     const nameQ = ($('homeNameFilter').value || '').trim().toLowerCase();
+    const categoryVal = $('homeCategoryFilter').value || 'all';
     const dateVal = $('homeDateFilter').value || 'all';
     const refDate = new Date();
 
@@ -816,6 +1015,7 @@
     const filtered = sorted.filter((t) => {
       if (ragFilter !== 'all' && String(t.rag || '').toLowerCase() !== ragFilter) return false;
       if (nameQ && !t.name.toLowerCase().includes(nameQ)) return false;
+      if (categoryVal !== 'all' && t.programCategory !== categoryVal) return false;
       if (dateVal === 'all') return true;
       if (dateVal.startsWith('date:')) return t.lastUpdated === dateVal.slice(5);
       const days = parseInt(dateVal, 10);
@@ -837,22 +1037,25 @@
                 <span class="pill ${ragClass}">${esc(t.rag || 'Amber')}</span>
               </div>
               <div class="project-meta">
+                <span class="category-tag">${esc(t.programCategory || 'Unclassified')}</span>
                 <span>Updated: <strong>${esc(t.lastUpdated || 'Recent')}</strong></span>
                 <span>Period: ${esc(t.reportingPeriod || '2026-W49')}</span>
               </div>
             </div>`;
           })
           .join('')
-      : '<p class="muted small">No projects match your name/date filter.</p>';
+      : '<p class="muted small">No projects match your current filters.</p>';
 
-    const active = boot.teams.find((t) => t.id === selectedTeamId) || filtered[0];
+    const active = filtered.find((t) => t.id === selectedTeamId) || filtered[0];
     if (active) {
+      selectedTeamId = active.id;
       const ragClass = String(active.rag || 'amber').toLowerCase();
       $('homeProjectDetail').innerHTML = `
         <div class="card-head">
           <h2>${esc(active.name)}</h2>
           <span class="pill ${ragClass}">Overall ${esc(active.rag || 'Amber')}</span>
         </div>
+        <p><span class="category-tag">${esc(active.programCategory || 'Unclassified program')}</span></p>
         <p class="muted">${esc(active.description)}</p>
         <div class="detail-stats">
           <div class="detail-stat"><div class="muted small">Recent Update</div><strong>${esc(active.lastUpdated || '2026-12-05')}</strong></div>
@@ -873,10 +1076,13 @@
       $('btnHomeConfigure').addEventListener('click', () => {
         setStep('start');
       });
+    } else {
+      $('homeProjectDetail').innerHTML = '<p class="muted">No project matches these filters. Change the program category, name, or date filters.</p>';
     }
   }
 
   $('homeNameFilter').addEventListener('input', renderHomeProjects);
+  $('homeCategoryFilter').addEventListener('change', renderHomeProjects);
   $('homeDateFilter').addEventListener('change', renderHomeProjects);
   $('homeProjectList').addEventListener('click', (e) => {
     const item = e.target.closest('[data-home-team]');
@@ -902,9 +1108,9 @@
       $('btnAuthMode').style.display = '';
       currentUser = auth.user ? {
         userId: auth.user.email || auth.user.id,
-        name: auth.user.full_name || auth.user.email || 'ProgramSense user',
+        name: auth.user.name || auth.user.email || 'ProgramSense user',
         role: auth.user.role || 'Program Manager',
-        dept: auth.user.department || '',
+        dept: auth.user.dept || '',
         id: auth.user.id,
       } : null;
     } else {
@@ -919,14 +1125,23 @@
   async function loadWorkspaceState() {
     const res = await api('/api/state');
     boot = res;
-    if (res.hasKey) $('offlineToggle').checked = false;
+    if (res.vercelMode) {
+      $('artifactStorageNote').textContent = authEnabled
+        ? 'Project history and saved report versions are stored with your account. Use Save report as PDF to download a copy.'
+        : 'Vercel’s temporary server files are not durable. Use Save report as PDF to download a copy.';
+    } else {
+      $('artifactStorageNote').innerHTML = 'Local outputs are saved in <code>./context/</code>, including facts.json, definitions.json, graph.json, context.md, runs.json, and report.html.';
+    }
+    modelKeyConfigured = modelKeyConfigured || Boolean(res.hasKey);
     populateDateFilterOptions(res.teams);
+    populateProgramCategoryOptions(res.teams);
     renderHomeProjects();
     renderVisualDashboard();
     $('teamCards').innerHTML = res.teams
       .map(
         (t) => `<div class="team-card ${t.id === selectedTeamId ? 'selected' : ''}" data-team="${t.id}">
           <strong>${esc(t.name)}</strong>
+          <div style="margin-top:5px;"><span class="category-tag">${esc(t.programCategory || 'Unclassified program')}</span></div>
           <div class="muted small">${esc(t.description)}</div>
         </div>`
       )
@@ -955,6 +1170,20 @@
   Promise.resolve().then(async () => {
     const config = await api('/api/config');
     authEnabled = config.authEnabled;
+    isVercelMode = Boolean(config.vercelMode);
+    modelKeyConfigured = Boolean(config.modelKeyConfigured);
+    configuredModel = config.model || configuredModel;
+    refreshModelConnectionStatus();
+    if (passwordRecoverySession?.oobCode) {
+      try {
+        const verified = await api('/api/auth', { action: 'verifyRecovery', oobCode: passwordRecoverySession.oobCode });
+        passwordRecoverySession.email = verified.email || '';
+        $('loginUserId').value = passwordRecoverySession.email;
+      } catch (err) {
+        passwordRecoverySession = null;
+        $('authNotice').textContent = `${err.message} Request a new reset link.`;
+      }
+    }
     await loadAuthenticatedUser();
     if (!authEnabled || currentUser) await loadWorkspaceState();
   }).catch((err) => {
