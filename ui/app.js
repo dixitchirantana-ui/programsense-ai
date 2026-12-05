@@ -12,7 +12,7 @@
   let passwordRecoverySession = null;
   let isVercelMode = true;
   let modelKeyConfigured = false;
-  let configuredModel = 'gemini-2.5-flash-lite';
+  let configuredModel = 'gemini-3.5-flash-lite';
   let geminiConnected = false;
 
   const $ = (id) => document.getElementById(id);

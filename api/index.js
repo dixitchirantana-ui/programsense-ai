@@ -74,7 +74,7 @@ module.exports = async (req, res) => {
         authEnabled: supabase.enabled,
         vercelMode: true,
         modelKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
-        model: process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite',
+        model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
       });
     }
 
@@ -86,7 +86,7 @@ module.exports = async (req, res) => {
         : process.env.GEMINI_API_KEY || '';
       return sendJson(res, 200, await testGeminiConnection({
         apiKey,
-        model: body.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite',
+        model: body.model || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
       }));
     }
 
@@ -147,7 +147,7 @@ module.exports = async (req, res) => {
         question,
         programCategory: String(body.programCategory || 'Unclassified'),
         apiKey,
-        model: body.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite',
+        model: body.model || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
       });
       const item = { question, answer, createdAt: new Date().toISOString() };
       body.state.templateReviewHistory = [...(body.state.templateReviewHistory || []), item].slice(-40);
@@ -212,7 +212,7 @@ module.exports = async (req, res) => {
         uploadedFiles: body.uploadedFiles || null,
         outDir,
         apiKey: body.offline ? '' : apiKey,
-        model: body.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite',
+        model: body.model || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
         question: body.question || 'Draft the executive status report for this period.',
       });
       state.teamKey = team.id;
