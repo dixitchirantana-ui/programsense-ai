@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ProgramSense AI — Source-Grounded Executive Status Crew</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">PS</div>
+      <div>
+        <div class="title">ProgramSense AI</div>
+        <div class="subtitle">Source-Grounded Executive Status Drafting · Local Crew (127.0.0.1)</div>
+      </div>
+    </div>
+    <nav class="stepbar" id="stepbar">
+      <button class="step active" data-step="start">1. Start</button>
+      <button class="step" data-step="crew">2. Crew &amp; Graph</button>
+      <button class="step" data-step="review">3. Review &amp; Approve</button>
+      <button class="step" data-step="compare">4. Blind vs Grounded</button>
+      <button class="step" data-step="pilot">5. Pilot &amp; Export</button>
+    </nav>
+    <div class="top-actions">
+      <span id="approvalPill" class="pill pending">Not Run</span>
+      <button id="btnCloseCrew" class="btn danger small">Close Crew</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- STEP 1: START -->
+    <section id="panel-start" class="panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>1. Model or Offline Mode</h2>
+          <p class="muted">Your key stays in memory for this session only and is never written to disk. Or run offline with deterministic local RAG + scripted synthesis.</p>
+          <label class="field">
+            <span>Gemini API Key (optional)</span>
+            <input id="apiKeyInput" type="password" placeholder="AIza... (leave blank for offline mode)" autocomplete="off" />
+          </label>
+          <div class="row-gap">
+            <label class="checkbox">
+              <input id="offlineToggle" type="checkbox" checked />
+              <span>Run Offline (no network, deterministic local engine)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>2. Select Enterprise Project Data</h2>
+          <p class="muted">Pick a synthetic demo project or drop your own folder of <code>.json</code>, <code>.csv</code>, <code>.md</code> exports.</p>
+          <div id="teamCards" class="team-list"></div>
+          <div id="dropZone" class="dropzone">
+            <input id="folderInput" type="file" webkitdirectory directory multiple hidden />
+            <div>Drop a folder of project exports here, or <button id="btnPickFolder" class="link-btn" type="button">browse folder</button></div>
+            <div id="uploadStatus" class="muted small"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card action-bar">
+        <div>
+          <strong>Ready to build context?</strong>
+          <span class="muted">The 5-agent crew (Intake → Harvester → Librarian → Curator → Analyst) will index records and prepare your review.</span>
+        </div>
+        <button id="btnRunCrew" class="btn primary">Launch Context Crew →</button>
+      </div>
+    </section>
+
+    <!-- STEP 2: CREW & GRAPH -->
+    <section id="panel-crew" class="panel">
+      <div class="agents-strip" id="agentsStrip">
+        <div class="agent-card" data-agent="INTAKE"><div class="ag-name">🛰 INTAKE</div><div class="ag-desc">Discover &amp; classify exports</div></div>
+        <div class="agent-card" data-agent="HARVESTER"><div class="ag-name">📥 HARVESTER</div><div class="ag-desc">Normalize FACTS + provenance</div></div>
+        <div class="agent-card" data-agent="LIBRARIAN"><div class="ag-name">📚 LIBRARIAN</div><div class="ag-desc">BM25 + Period Diff + Graph</div></div>
+        <div class="agent-card" data-agent="CURATOR"><div class="ag-name">🧭 CURATOR</div><div class="ag-desc">Traces + Review Flags + Handoff</div></div>
+        <div class="agent-card" data-agent="ANALYST"><div class="ag-name">❓ ANALYST</div><div class="ag-desc">Blind vs Grounded Draft</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h3>Knowledge Graph (Cited Nodes Highlighted)</h3>
+            <span id="graphStats" class="muted small"></span>
+          </div>
+          <svg id="graphSvg" class="graph-svg" viewBox="0 0 640 380"></svg>
+          <div class="muted small">Click any node (F#, D#, W#) to inspect its source provenance.</div>
+        </div>
+        <div class="card">
+          <h3>Live Crew Console</h3>
+          <div id="crewConsole" class="console"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: REVIEW & APPROVE -->
+    <section id="panel-review" class="panel">
+      <div class="card">
+        <h3>Evidence &amp; Period-Over-Period Change View</h3>
+        <div id="changesTableWrap"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Review Flags (Curator Hygiene Check)</h3>
+          <div id="flagsList"></div>
+          <h4 style="margin-top:16px;">Suggested RAID Entries (Draft Only)</h4>
+          <div id="draftRaidList"></div>
+        </div>
+
+        <div class="card highlight-card">
+          <h3>Human Authority Sign-Off</h3>
+          <p class="muted">ProgramSense AI never approves or sends status reports autonomously. A human PM must sign these two fields:</p>
+          <label class="field">
+            <span>Decision Exception / Release Scope</span>
+            <textarea id="exceptionInput" rows="4" placeholder="e.g., Approve Option 2: Scoped Finance non-payroll UAT entry while holding Payroll/HR on ISS-104 closure by 2026-12-10."></textarea>
+          </label>
+          <label class="field">
+            <span>Approver Name (Accountable PM)</span>
+            <input id="approverInput" type="text" placeholder="e.g., Priya Sharma, Program Manager" />
+          </label>
+          <div class="row-gap">
+            <button id="btnSignOff" class="btn primary">Sign &amp; Approve Report</button>
+            <span id="signOffStatus" class="muted small"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: BLIND VS GROUNDED -->
+    <section id="panel-compare" class="panel">
+      <div class="card">
+        <div class="ask-bar">
+          <input id="questionInput" type="text" value="Draft the executive status report for this period." placeholder="Ask a PM follow-up question (e.g., Can Finance start UAT on Dec 8?)" />
+          <button id="btnAsk" class="btn primary">Run Blind vs Grounded</button>
+        </div>
+        <div id="compareMeta" class="muted small" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h3>Blind Draft (No Project Context)</h3>
+            <span class="pill warn">Unverified</span>
+          </div>
+          <div id="blindOutput" class="draft-body"></div>
+        </div>
+        <div class="card highlight-card">
+          <div class="card-head">
+            <h3>Source-Grounded Draft (Cited)</h3>
+            <span id="coveragePill" class="pill ok">0% Coverage</span>
+          </div>
+          <div id="groundedOutput" class="draft-body"></div>
+          <div id="missingStillBox" class="missing-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 5: PILOT & EXPORT -->
+    <section id="panel-pilot" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h3>Pilot Measurement &amp; Annualized ROI</h3>
+          <p class="muted small">Formula: <code>(hours saved per report × loaded hourly rate × reports/year) − (model + platform + setup + review costs)</code></p>
+          <div class="metrics-grid">
+            <label class="field"><span>Manual Prep (min)</span><input id="mManual" type="number" value="90" /></label>
+            <label class="field"><span>AI Draft Time (min)</span><input id="mAiDraft" type="number" value="10" /></label>
+            <label class="field"><span>PM Correction Time (min)</span><input id="mCorrection" type="number" value="15" /></label>
+            <label class="field"><span>Loaded Rate ($/hr)</span><input id="mRate" type="number" value="95" /></label>
+            <label class="field"><span>Reports / Year</span><input id="mReports" type="number" value="50" /></label>
+            <label class="field"><span>Annual Model + Setup ($)</span><input id="mCosts" type="number" value="620" /></label>
+          </div>
+          <button id="btnSaveMetrics" class="btn primary" style="margin-top:10px;">Recalculate &amp; Save to Report</button>
+        </div>
+
+        <div class="card highlight-card">
+          <h3>Pilot Summary &amp; Artifacts</h3>
+          <div id="roiSummary" class="roi-box"></div>
+          <div class="row-gap" style="margin-top:16px;">
+            <button id="btnOpenReport" type="button" class="btn primary">Open Standalone report.html ↗</button>
+          </div>
+          <p class="muted small" style="margin-top:12px;">All outputs are saved locally in <code>./context/</code>: <code>facts.json</code>, <code>definitions.json</code>, <code>decisions/W1.md</code>, <code>graph.json</code>, <code>context.md</code>, <code>runs.json</code>, and <code>report.html</code>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CITATION PROVENANCE DRAWER -->
+  <aside id="citationDrawer" class="drawer hidden">
+    <div class="drawer-head">
+      <h3 id="drawerTitle">Record Provenance</h3>
+      <button id="btnCloseDrawer" class="btn small">✕</button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </aside>
+
+  <script src="/app.js"></script>
+</body>
+</html>

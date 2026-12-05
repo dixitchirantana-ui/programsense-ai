@@ -1,0 +1,62 @@
+{
+  "project": "Project Meridian — Enterprise ERP Cloud Migration",
+  "reportingPeriod": "2026-W49",
+  "priorPeriod": "2026-W48",
+  "milestones": [
+    {
+      "id": "MS-01",
+      "name": "Chart of Accounts & GL Design Freeze",
+      "workstream": "Finance & General Ledger",
+      "baselineDate": "2026-11-20",
+      "priorForecastDate": "2026-11-20",
+      "forecastDate": "2026-11-20",
+      "priorStatus": "Completed",
+      "status": "Completed",
+      "updatedAt": "2026-11-20"
+    },
+    {
+      "id": "MS-02",
+      "name": "Enterprise UAT Entry Gate",
+      "workstream": "IAM & Enterprise SSO",
+      "baselineDate": "2026-12-04",
+      "priorForecastDate": "2026-12-06",
+      "forecastDate": "2026-12-11",
+      "priorStatus": "Amber",
+      "status": "Red",
+      "updatedAt": "2026-12-05"
+    },
+    {
+      "id": "MS-03",
+      "name": "3PL Warehouse EDI Integration Sign-Off",
+      "workstream": "Supply Chain & Procurement",
+      "baselineDate": "2026-12-08",
+      "priorForecastDate": "2026-12-08",
+      "forecastDate": "2026-12-15",
+      "priorStatus": "Green",
+      "status": "Amber",
+      "updatedAt": "2026-12-03"
+    },
+    {
+      "id": "MS-04",
+      "name": "Mock Cutover #2 (<= 8h SLA)",
+      "workstream": "Data Migration & Cutover",
+      "baselineDate": "2026-12-19",
+      "priorForecastDate": "2026-12-19",
+      "forecastDate": "2026-12-19",
+      "priorStatus": "Amber",
+      "status": "Amber",
+      "updatedAt": "2026-11-15"
+    },
+    {
+      "id": "MS-05",
+      "name": "Production Go-Live & Hypercare Start",
+      "workstream": "Program-Wide",
+      "baselineDate": "2027-01-16",
+      "priorForecastDate": "2027-01-16",
+      "forecastDate": "2027-01-16",
+      "priorStatus": "Amber",
+      "status": "Amber",
+      "updatedAt": "2026-12-05"
+    }
+  ]
+}

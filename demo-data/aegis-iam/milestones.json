@@ -1,0 +1,29 @@
+{
+  "project": "Project Aegis — Enterprise Identity & SSO Modernization",
+  "reportingPeriod": "2026-W49",
+  "priorPeriod": "2026-W48",
+  "milestones": [
+    {
+      "id": "MS-A1",
+      "name": "Global Directory Sync Cutover",
+      "workstream": "Core IdP & Directory Sync",
+      "baselineDate": "2026-12-01",
+      "priorForecastDate": "2026-12-03",
+      "forecastDate": "2026-12-02",
+      "priorStatus": "Amber",
+      "status": "Completed",
+      "updatedAt": "2026-12-02"
+    },
+    {
+      "id": "MS-A2",
+      "name": "Tier-1 App SSO Cutover (22/22)",
+      "workstream": "Tier-1 App Onboarding",
+      "baselineDate": "2026-12-12",
+      "priorForecastDate": "2026-12-12",
+      "forecastDate": "2026-12-17",
+      "priorStatus": "Green",
+      "status": "Amber",
+      "updatedAt": "2026-12-04"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "project": "Project Meridian — Enterprise ERP Cloud Migration",
+  "reportingPeriod": "2026-W49",
+  "priorPeriod": "2026-W48",
+  "reportDate": "2026-12-05",
+  "workstreams": [
+    {
+      "id": "WS-FIN",
+      "name": "Finance & General Ledger",
+      "lead": "A. Mehta",
+      "status": "Green",
+      "priorStatus": "Green",
+      "updatedAt": "2026-12-04",
+      "summary": "Chart of accounts mapping signed off; AP/AR reconciliation scripts passed 94% of test cases and team expects UAT sign-off on schedule."
+    },
+    {
+      "id": "WS-SCM",
+      "name": "Supply Chain & Procurement",
+      "lead": "R. Nair",
+      "status": "Amber",
+      "priorStatus": "Green",
+      "updatedAt": "2026-12-03",
+      "summary": "Warehouse EDI adapter integration delayed by 5 business days due to vendor sandbox certificate expiry; workaround in progress."
+    },
+    {
+      "id": "WS-IAM",
+      "name": "IAM & Enterprise SSO",
+      "lead": "K. Verma",
+      "status": "Red",
+      "priorStatus": "Amber",
+      "updatedAt": "2026-12-05",
+      "summary": "Okta SAML role-claim mapping fails for 3 legacy payroll roles; blocks end-to-end UAT entry for Finance and HR."
+    },
+    {
+      "id": "WS-ETL",
+      "name": "Data Migration & Cutover",
+      "lead": "S. Iyer",
+      "status": "Amber",
+      "priorStatus": "Amber",
+      "updatedAt": "2026-11-15",
+      "summary": "Mock cutover #1 completed in 11.5 hours (target <= 8 hours); delta-load tuning underway."
+    }
+  ]
+}

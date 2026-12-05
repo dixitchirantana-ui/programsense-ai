@@ -1,0 +1,5 @@
+.env
+.vercel
+context/
+node_modules/
+*.log

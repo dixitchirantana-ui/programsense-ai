@@ -1,0 +1,14 @@
+{
+  "name": "programsense-ai",
+  "version": "1.0.0",
+  "description": "Source-Grounded Executive Status Drafting for One Enterprise Project (5-Agent Context Crew)",
+  "main": "crew.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node crew.js",
+    "test": "node test/e2e-offline.js && node test/e2e-model.js"
+  },
+  "license": "MIT"
+}

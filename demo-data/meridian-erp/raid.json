@@ -1,0 +1,58 @@
+{
+  "project": "Project Meridian — Enterprise ERP Cloud Migration",
+  "reportingPeriod": "2026-W49",
+  "items": [
+    {
+      "id": "ISS-104",
+      "kind": "Issue",
+      "workstream": "IAM & Enterprise SSO",
+      "title": "Okta SAML role-claim mismatch blocks Finance & Payroll UAT entry",
+      "severity": "Critical",
+      "status": "Open",
+      "owner": "K. Verma",
+      "targetDate": "2026-12-10",
+      "mitigation": "Deploy custom Okta attribute transformer in staging and re-run UAT smoke suite.",
+      "updatedAt": "2026-12-05",
+      "priorSeverity": "High"
+    },
+    {
+      "id": "RSK-209",
+      "kind": "Risk",
+      "workstream": "Finance & General Ledger",
+      "title": "Unreconciled legacy tax-code edge cases in Q4 close simulation",
+      "severity": "High",
+      "status": "Open",
+      "owner": "A. Mehta",
+      "targetDate": "2026-12-12",
+      "mitigation": "Run parallel shadow close for 120 sample invoices before UAT exit.",
+      "updatedAt": "2026-12-04",
+      "priorSeverity": "Medium"
+    },
+    {
+      "id": "DEP-312",
+      "kind": "Dependency",
+      "workstream": "Supply Chain & Procurement",
+      "title": "3PL Vendor EDI sandbox TLS certificate renewal required for integration test",
+      "severity": "High",
+      "status": "Open",
+      "owner": "",
+      "targetDate": "",
+      "mitigation": "",
+      "updatedAt": "2026-12-03",
+      "priorSeverity": "New"
+    },
+    {
+      "id": "ASM-018",
+      "kind": "Assumption",
+      "workstream": "Data Migration & Cutover",
+      "title": "8-hour weekend cutover window remains approved by Operations",
+      "severity": "Medium",
+      "status": "Open",
+      "owner": "S. Iyer",
+      "targetDate": "2026-12-18",
+      "mitigation": "Request 12-hour contingency window from SteerCo if Mock Cutover #2 exceeds 8 hours.",
+      "updatedAt": "2026-11-16",
+      "priorSeverity": "Medium"
+    }
+  ]
+}

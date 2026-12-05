@@ -1,0 +1,32 @@
+{
+  "project": "Project Aegis — Enterprise Identity & SSO Modernization",
+  "reportingPeriod": "2026-W49",
+  "items": [
+    {
+      "id": "ISS-401",
+      "kind": "Issue",
+      "workstream": "Tier-1 App Onboarding",
+      "title": "Legacy billing portal rejects SHA-256 SAML assertions",
+      "severity": "High",
+      "status": "Open",
+      "owner": "D. Lin",
+      "targetDate": "2026-12-11",
+      "mitigation": "Route billing portal through API-Gateway SAML-to-header adapter.",
+      "updatedAt": "2026-12-04",
+      "priorSeverity": "Medium"
+    },
+    {
+      "id": "RSK-405",
+      "kind": "Risk",
+      "workstream": "FIDO2 & Hardware MFA Rollout",
+      "title": "Hardware token shipment customs delay for EMEA warehouses",
+      "severity": "High",
+      "status": "Open",
+      "owner": "",
+      "targetDate": "",
+      "mitigation": "",
+      "updatedAt": "2026-12-02",
+      "priorSeverity": "New"
+    }
+  ]
+}
