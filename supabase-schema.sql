@@ -15,6 +15,7 @@ create table if not exists public.project_snapshots (
   owner_id uuid not null references auth.users(id) on delete cascade,
   project_id uuid not null,
   reporting_period text not null,
+  intelligence jsonb,
   payload jsonb not null,
   created_at timestamptz not null default now(),
   foreign key (project_id, owner_id) references public.projects(id, owner_id) on delete cascade

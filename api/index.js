@@ -29,21 +29,24 @@ function parseSession(req) {
 async function authenticateRequest(req, res) {
   const session = parseSession(req);
   if (!session?.access) return null;
+  let activeAccessToken = session.access;
   let user = await supabase.getUser(session.access);
   if (!user && session.refresh) {
     const updated = await supabase.refreshSession(session.refresh);
     if (updated?.access_token) {
       setSessionCookie(res, updated, req);
+      activeAccessToken = updated.access_token;
       user = await supabase.getUser(updated.access_token);
     }
   }
+  if (user) user.accessToken = activeAccessToken;
   return user;
 }
 
 async function saveIfAuthenticated(user, teamKey, state) {
   if (!supabase.enabled || !user || !state) return;
   const team = DEMO_TEAMS[teamKey] || DEMO_TEAMS.meridian;
-  await supabase.saveSnapshot(user.id, team, state);
+  await supabase.saveSnapshot(user.id, team, state, user.accessToken);
 }
 
 function sendJson(res, status, data) {
@@ -105,7 +108,7 @@ module.exports = async (req, res) => {
         teams: Object.values(DEMO_TEAMS),
         initialDataDir: '',
         outDir: '/tmp/ps-vercel-context',
-        state: supabase.enabled ? await supabase.latestSnapshot(authUser.id) : null,
+        state: supabase.enabled ? await supabase.latestSnapshot(authUser.id, authUser.accessToken) : null,
       });
     }
 
@@ -127,7 +130,7 @@ module.exports = async (req, res) => {
       });
       state.teamKey = team.id;
       await saveIfAuthenticated(authUser, team.id, state);
-      if (authUser && body.uploadedFiles) await supabase.saveSourceFiles(authUser.id, state.projectId, body.uploadedFiles);
+      if (authUser && body.uploadedFiles) await supabase.saveSourceFiles(authUser.id, state.projectId, body.uploadedFiles, authUser.accessToken);
       return sendJson(res, 200, { ok: true, state });
     }
 
@@ -264,7 +267,7 @@ module.exports = async (req, res) => {
       targetState.teamKey = targetState.teamKey || body.teamId || 'meridian';
       const intelligence = generatePastDataIntelligence(targetState);
       if (authUser) {
-        const history = await supabase.projectHistory(authUser.id, targetState.teamKey);
+        const history = await supabase.projectHistory(authUser.id, targetState.teamKey, authUser.accessToken);
         const periods = [...new Set(history.map((row) => row.reporting_period).filter((period) => period && period !== 'unknown'))];
         const previousPeriodSnapshot = history.find((row) => row.reporting_period !== intelligence.reportingPeriod);
         const previousSlip = previousPeriodSnapshot?.intelligence?.avgSlipDays;
