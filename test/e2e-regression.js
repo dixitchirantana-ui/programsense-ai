@@ -22,7 +22,8 @@ async function main() {
   assert(indexHtml.includes('data-step="pilot" disabled'), 'Step 5 must be disabled initially');
   assert(indexHtml.includes('id="btnSettingsGear"') && indexHtml.includes('id="darkModeToggle"') && indexHtml.includes('id="btnSettingsLogout"'), 'Missing Settings gear controls');
   assert(indexHtml.includes('id="visualDashboard"') && indexHtml.includes('id="homeNameFilter"') && indexHtml.includes('id="homeDateFilter"'), 'Missing Visual Dashboard or Home filters');
-  assert(stylesCss.includes('body.dark') && stylesCss.includes('.stepbar.hidden') && stylesCss.includes('.step.locked'), 'Missing dark mode or locked step CSS');
+  assert(stylesCss.includes('body.dark .home-hero') && stylesCss.includes('body.dark .pill.ok') && stylesCss.includes('body.dark .missing-box'), 'Missing dark mode contrast overrides');
+  assert(indexHtml.includes('id="btnGenIntel"') && indexHtml.includes('id="intelOutput"'), 'Missing Past-Data Intelligence UI');
   assert(appJs.includes('function isStepUnlocked(step)') && appJs.includes('function renderVisualDashboard()'), 'Missing phase gating or visual dashboard JS');
 
   // 2. Vercel Serverless Handler Full End-to-End Regression
@@ -42,6 +43,13 @@ async function main() {
     }).then((r) => r.json());
     assert(runRes.ok && runRes.state.facts.length >= 10, 'Run should harvest >= 10 facts');
     assert(runRes.state.humanHandoff.approved === false, 'Report must start unapproved');
+
+    const intelRes = await fetch(`${base}/api/intelligence`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ teamId: 'meridian', state: runRes.state }),
+    }).then((r) => r.json());
+    assert(intelRes.ok && intelRes.intelligence.insights.length === 3 && intelRes.intelligence.avgSlipDays > 0, 'Past-Data Intelligence should compute slip velocity & insights');
 
     const flagId = runRes.state.reviewFlags[0].id;
     const flagRes = await fetch(`${base}/api/flag`, {

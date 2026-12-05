@@ -8,6 +8,7 @@ const { runFullPipeline, computePilotRoi } = require('../lib/pipeline');
 const { runAnalyst } = require('../lib/analyst');
 const { buildStandaloneReportHtml } = require('../lib/report');
 const { DEMO_TEAMS } = require('../lib/server');
+const { generatePastDataIntelligence } = require('../lib/intelligence');
 
 function sendJson(res, status, data) {
   res.statusCode = status;
@@ -176,6 +177,18 @@ module.exports = async (req, res) => {
       merged.roi = computePilotRoi(merged);
       state.pilotMetrics = merged;
       return sendJson(res, 200, { ok: true, state });
+    }
+
+    if (req.method === 'POST' && urlPath === '/api/intelligence') {
+      const body = await readJsonBody(req);
+      let targetState = body.state;
+      if (!targetState) {
+        const team = DEMO_TEAMS[body.teamId] || DEMO_TEAMS.meridian;
+        targetState = await runFullPipeline({ cwd: ROOT_DIR, dataDir: team.dir, outDir, apiKey: '' });
+      }
+      const intelligence = generatePastDataIntelligence(targetState);
+      targetState.intelligence = intelligence;
+      return sendJson(res, 200, { ok: true, intelligence, state: targetState });
     }
 
     if (req.method === 'POST' && urlPath === '/api/report') {

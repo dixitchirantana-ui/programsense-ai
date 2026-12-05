@@ -4,6 +4,7 @@
   let selectedTeamId = 'meridian';
   let uploadedFiles = null;
   let currentUser = null;
+  let ragFilter = 'all';
 
   const $ = (id) => document.getElementById(id);
 
@@ -488,10 +489,10 @@
     const roiVal = state?.pilotMetrics?.roi?.netAnnualBenefit ?? 4368;
 
     $('kpiGrid').innerHTML = `
-      <div class="kpi-card"><div class="muted small">Active Projects</div><div class="kpi-val">${teams.length}</div></div>
-      <div class="kpi-card"><div class="muted small">At-Risk / Red Projects</div><div class="kpi-val" style="color:var(--bad);">${redCount}</div></div>
-      <div class="kpi-card"><div class="muted small">Open Review Flags</div><div class="kpi-val" style="color:var(--warn);">${openFlags}</div></div>
-      <div class="kpi-card"><div class="muted small">Est. Annualized ROI</div><div class="kpi-val" style="color:var(--ok);">$${roiVal.toLocaleString()}</div></div>
+      <div class="kpi-card clickable ${ragFilter === 'all' ? 'active-filter' : ''}" data-kpi="all" title="Show all projects"><div class="muted small">Active Projects (Click to Show All)</div><div class="kpi-val">${teams.length}</div></div>
+      <div class="kpi-card clickable ${ragFilter === 'red' ? 'active-filter' : ''}" data-kpi="red" title="Filter to Red / At-Risk projects"><div class="muted small">At-Risk / Red (Click to Filter)</div><div class="kpi-val" style="color:var(--bad);">${redCount}</div></div>
+      <div class="kpi-card clickable" data-kpi="flags" title="Open Review & Approve"><div class="muted small">Open Review Flags</div><div class="kpi-val" style="color:var(--warn);">${openFlags}</div></div>
+      <div class="kpi-card clickable" data-kpi="roi" title="Open Pilot & ROI"><div class="muted small">Est. Annualized ROI</div><div class="kpi-val" style="color:var(--ok);">$${roiVal.toLocaleString()}</div></div>
     `;
 
     const total = Math.max(1, teams.length);
@@ -501,30 +502,30 @@
     const greenDash = (greenCount / total) * circ;
 
     $('ragChartWrap').innerHTML = `
-      <svg width="104" height="104" viewBox="0 0 100 100">
+      <svg width="104" height="104" viewBox="0 0 100 100" style="cursor:pointer;" data-kpi="all">
         <circle cx="50" cy="50" r="36" fill="none" stroke="var(--border)" stroke-width="14"/>
         <circle cx="50" cy="50" r="36" fill="none" stroke="var(--bad)" stroke-width="14" stroke-dasharray="${redDash} ${circ}" transform="rotate(-90 50 50)"/>
         <circle cx="50" cy="50" r="36" fill="none" stroke="var(--warn)" stroke-width="14" stroke-dasharray="${amberDash} ${circ}" stroke-dashoffset="${-redDash}" transform="rotate(-90 50 50)"/>
         <circle cx="50" cy="50" r="36" fill="none" stroke="var(--ok)" stroke-width="14" stroke-dasharray="${greenDash} ${circ}" stroke-dashoffset="${-(redDash + amberDash)}" transform="rotate(-90 50 50)"/>
         <text x="50" y="54" text-anchor="middle" font-size="14" font-weight="800" fill="var(--text)">${teams.length}</text>
       </svg>
-      <div class="small">
-        <div><strong style="color:var(--bad);">● Red:</strong> ${redCount} project(s)</div>
-        <div><strong style="color:var(--warn);">● Amber:</strong> ${amberCount} project(s)</div>
-        <div><strong style="color:var(--ok);">● Green:</strong> ${greenCount} project(s)</div>
+      <div class="small" style="min-width:150px;">
+        <button type="button" class="rag-legend-btn" data-kpi="red"><strong style="color:var(--bad);">● Red:</strong> ${redCount} project(s)</button>
+        <button type="button" class="rag-legend-btn" data-kpi="amber"><strong style="color:var(--warn);">● Amber:</strong> ${amberCount} project(s)</button>
+        <button type="button" class="rag-legend-btn" data-kpi="green"><strong style="color:var(--ok);">● Green:</strong> ${greenCount} project(s)</button>
       </div>
     `;
 
     const bars = [
-      { label: 'Workstreams Grounded', pct: state ? 100 : 85, color: 'var(--accent)' },
-      { label: 'Citation Coverage', pct: state?.latestRun?.citationCoverage ?? 83, color: 'var(--ok)' },
-      { label: 'Human Sign-Off', pct: state?.humanHandoff?.approved ? 100 : 25, color: 'var(--warn)' },
+      { label: 'Workstreams Grounded', pct: state ? 100 : 85, color: 'var(--accent)', step: 'crew' },
+      { label: 'Citation Coverage', pct: state?.latestRun?.citationCoverage ?? 83, color: 'var(--ok)', step: 'compare' },
+      { label: 'Human Sign-Off', pct: state?.humanHandoff?.approved ? 100 : 25, color: 'var(--warn)', step: 'review' },
     ];
     $('readinessChartWrap').innerHTML = `
       <div style="width:100%;">
         ${bars
           .map(
-            (b) => `<div style="margin-bottom:10px;">
+            (b) => `<div style="margin-bottom:10px;cursor:pointer;" data-dash-step="${b.step}">
               <div class="project-meta"><span>${esc(b.label)}</span><strong>${b.pct}%</strong></div>
               <div style="height:8px;background:var(--surface);border:1px solid var(--border);border-radius:999px;overflow:hidden;margin-top:4px;">
                 <div style="width:${b.pct}%;height:100%;background:${b.color};border-radius:999px;"></div>
@@ -534,7 +535,50 @@
           .join('')}
       </div>
     `;
+
+    if (state && state.intelligence && state.intelligence.insights) {
+      $('intelOutput').innerHTML = state.intelligence.insights
+        .map(
+          (ins) => `<div class="intel-card">
+            <div class="flag-head"><strong>${esc(ins.title)}</strong><span class="pill ${ins.tone}">${esc(ins.metric)}</span></div>
+            <div class="small muted">${renderMarkdownWithCitations(ins.detail)}</div>
+          </div>`
+        )
+        .join('');
+    }
   }
+
+  $('visualDashboard').addEventListener('click', (e) => {
+    const kpiEl = e.target.closest('[data-kpi]');
+    if (kpiEl) {
+      const k = kpiEl.dataset.kpi;
+      if (k === 'all' || k === 'red' || k === 'amber' || k === 'green') {
+        ragFilter = ragFilter === k && k !== 'all' ? 'all' : k;
+        renderVisualDashboard();
+        renderHomeProjects();
+      } else if (k === 'flags') {
+        if (isStepUnlocked('review')) setStep('review');
+        else alert('Run the Context Crew on a project first to inspect Review Flags.');
+      } else if (k === 'roi') {
+        if (isStepUnlocked('pilot')) setStep('pilot');
+        else alert('Complete Step 3 (Human Sign-Off) first to unlock Pilot & Export.');
+      }
+      return;
+    }
+    const stepEl = e.target.closest('[data-dash-step]');
+    if (stepEl) {
+      const st = stepEl.dataset.dashStep;
+      if (isStepUnlocked(st)) setStep(st);
+    }
+  });
+
+  $('btnGenIntel').addEventListener('click', async () => {
+    const data = await api('/api/intelligence', { teamId: selectedTeamId, state });
+    state = data.state;
+    updateStepBar();
+    renderState();
+    renderVisualDashboard();
+  });
 
   function populateDateFilterOptions(teams) {
     const sel = $('homeDateFilter');
@@ -557,6 +601,7 @@
 
     const sorted = [...boot.teams].sort((a, b) => String(b.lastUpdated || '').localeCompare(String(a.lastUpdated || '')));
     const filtered = sorted.filter((t) => {
+      if (ragFilter !== 'all' && String(t.rag || '').toLowerCase() !== ragFilter) return false;
       if (nameQ && !t.name.toLowerCase().includes(nameQ)) return false;
       if (dateVal === 'all') return true;
       if (dateVal.startsWith('date:')) return t.lastUpdated === dateVal.slice(5);
