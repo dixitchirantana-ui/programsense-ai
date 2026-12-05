@@ -5,6 +5,8 @@
   let uploadedFiles = null;
   let currentUser = null;
   let ragFilter = 'all';
+  let authEnabled = false;
+  let authSignupMode = false;
 
   const $ = (id) => document.getElementById(id);
 
@@ -24,7 +26,7 @@
   }
 
   function saveUserState(s) {
-    if (!currentUser || !s) return;
+    if (authEnabled || !currentUser || !s) return;
     try {
       localStorage.setItem(`ps_state_${currentUser.userId}`, JSON.stringify(s));
     } catch (_) {
@@ -61,7 +63,7 @@
       $('settingsName').textContent = 'Guest User';
       $('settingsProfileInfo').textContent = 'Not signed in';
 
-      const recent = loadUsersList();
+      const recent = authEnabled ? [] : loadUsersList();
       if (recent.length > 0) {
         $('recentUsersWrap').style.display = 'block';
         $('recentUsersList').innerHTML = recent
@@ -78,7 +80,7 @@
   function signInUser(user) {
     currentUser = user;
     saveUserProfile(user);
-    state = loadUserState(user.userId);
+    state = authEnabled ? null : loadUserState(user.userId);
     $('approverInput').value = `${user.name}, ${user.role}`;
     renderAuthView();
   updateStepBar();
@@ -88,7 +90,10 @@
     if (state) renderState();
   }
 
-  function logoutUser() {
+  async function logoutUser() {
+    if (authEnabled) {
+      try { await api('/api/auth', { action: 'logout' }); } catch (_) {}
+    }
     currentUser = null;
     localStorage.removeItem('ps_current_user');
     state = null;
@@ -125,14 +130,49 @@
 
   $('btnSettingsLogout').addEventListener('click', logoutUser);
 
-  $('loginForm').addEventListener('submit', (e) => {
+  $('btnAuthMode').addEventListener('click', () => {
+    authSignupMode = !authSignupMode;
+    $('loginName').required = authEnabled && authSignupMode;
+    $('btnAuthSubmit').textContent = authSignupMode ? 'Create account →' : 'Sign In →';
+    $('btnAuthMode').textContent = authSignupMode ? 'Back to sign in' : 'Create account';
+    $('loginPassword').autocomplete = authSignupMode ? 'new-password' : 'current-password';
+    $('authNotice').textContent = '';
+  });
+
+  $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const userId = $('loginUserId').value.trim().toLowerCase();
     const name = $('loginName').value.trim();
     const role = $('loginRole').value;
     const dept = $('loginDept').value.trim();
-    if (!userId || !name) return;
-    signInUser({ userId, name, role, dept, lastLogin: new Date().toISOString() });
+    if (!userId || (!authEnabled && !name)) return;
+    if (!authEnabled) {
+      signInUser({ userId, name, role, dept, lastLogin: new Date().toISOString() });
+      return;
+    }
+    try {
+      $('btnAuthSubmit').disabled = true;
+      $('authNotice').textContent = authSignupMode ? 'Creating your account…' : 'Signing in…';
+      const result = await api('/api/auth', {
+        action: authSignupMode ? 'signup' : 'login', email: userId,
+        password: $('loginPassword').value, name, role, dept,
+      });
+      if (result.needsEmailConfirmation) {
+        $('authNotice').textContent = 'Check your email to confirm the account, then sign in.';
+        authSignupMode = false;
+        $('loginName').required = false;
+        $('btnAuthSubmit').textContent = 'Sign In →';
+        $('btnAuthMode').textContent = 'Create account';
+        $('loginPassword').autocomplete = 'current-password';
+        return;
+      }
+      await loadAuthenticatedUser();
+      if (currentUser) await loadWorkspaceState();
+    } catch (err) {
+      $('authNotice').textContent = err.message;
+    } finally {
+      $('btnAuthSubmit').disabled = false;
+    }
   });
 
   $('recentUsersList').addEventListener('click', (e) => {
@@ -376,6 +416,7 @@
       method: body ? 'POST' : 'GET',
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin',
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Request failed');
@@ -489,10 +530,10 @@
     const roiVal = state?.pilotMetrics?.roi?.netAnnualBenefit ?? 4368;
 
     $('kpiGrid').innerHTML = `
-      <div class="kpi-card clickable ${ragFilter === 'all' ? 'active-filter' : ''}" data-kpi="all" title="Show all projects"><div class="muted small">Active Projects (Click to Show All)</div><div class="kpi-val">${teams.length}</div></div>
-      <div class="kpi-card clickable ${ragFilter === 'red' ? 'active-filter' : ''}" data-kpi="red" title="Filter to Red / At-Risk projects"><div class="muted small">At-Risk / Red (Click to Filter)</div><div class="kpi-val" style="color:var(--bad);">${redCount}</div></div>
-      <div class="kpi-card clickable" data-kpi="flags" title="Open Review & Approve"><div class="muted small">Open Review Flags</div><div class="kpi-val" style="color:var(--warn);">${openFlags}</div></div>
-      <div class="kpi-card clickable" data-kpi="roi" title="Open Pilot & ROI"><div class="muted small">Est. Annualized ROI</div><div class="kpi-val" style="color:var(--ok);">$${roiVal.toLocaleString()}</div></div>
+      <div class="kpi-card clickable ${ragFilter === 'all' ? 'active-filter' : ''}" data-kpi="all" role="button" tabindex="0" title="Show all projects"><div class="muted small">Active Projects (Click to Show All)</div><div class="kpi-val">${teams.length}</div></div>
+      <div class="kpi-card clickable ${ragFilter === 'red' ? 'active-filter' : ''}" data-kpi="red" role="button" tabindex="0" title="Filter to Red / At-Risk projects"><div class="muted small">At-Risk / Red (Click to Filter)</div><div class="kpi-val" style="color:var(--bad);">${redCount}</div></div>
+      <div class="kpi-card clickable" data-kpi="flags" role="button" tabindex="0" title="Open Review & Approve"><div class="muted small">Open Review Flags</div><div class="kpi-val" style="color:var(--warn);">${openFlags}</div></div>
+      <div class="kpi-card clickable" data-kpi="roi" role="button" tabindex="0" title="Open Pilot & ROI"><div class="muted small">Est. Annualized ROI</div><div class="kpi-val" style="color:var(--ok);">$${roiVal.toLocaleString()}</div></div>
     `;
 
     const total = Math.max(1, teams.length);
@@ -525,7 +566,7 @@
       <div style="width:100%;">
         ${bars
           .map(
-            (b) => `<div style="margin-bottom:10px;cursor:pointer;" data-dash-step="${b.step}">
+            (b) => `<div class="dashboard-action" role="button" tabindex="0" aria-label="Open ${esc(b.label)} step" style="margin-bottom:10px;cursor:pointer;" data-dash-step="${b.step}">
               <div class="project-meta"><span>${esc(b.label)}</span><strong>${b.pct}%</strong></div>
               <div style="height:8px;background:var(--surface);border:1px solid var(--border);border-radius:999px;overflow:hidden;margin-top:4px;">
                 <div style="width:${b.pct}%;height:100%;background:${b.color};border-radius:999px;"></div>
@@ -572,12 +613,31 @@
     }
   });
 
+  $('visualDashboard').addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-kpi], [data-dash-step]')) {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
+
   $('btnGenIntel').addEventListener('click', async () => {
-    const data = await api('/api/intelligence', { teamId: selectedTeamId, state });
-    state = data.state;
-    updateStepBar();
-    renderState();
-    renderVisualDashboard();
+    const btn = $('btnGenIntel');
+    const output = $('intelOutput');
+    btn.disabled = true;
+    btn.textContent = 'Analyzing historical data…';
+    output.innerHTML = '<div class="muted small" role="status">Comparing prior reporting periods and identifying schedule, escalation, and data freshness trends…</div>';
+    try {
+      const data = await api('/api/intelligence', { teamId: selectedTeamId, state });
+      state = data.state;
+      updateStepBar();
+      renderState();
+      renderVisualDashboard();
+    } catch (err) {
+      output.innerHTML = `<div class="intel-card" role="alert">Could not generate historical intelligence: ${esc(err.message)}. Please try again.</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Generate Past-Data Intelligence →';
+    }
   });
 
   function populateDateFilterOptions(teams) {
@@ -597,7 +657,7 @@
     if (!boot || !boot.teams) return;
     const nameQ = ($('homeNameFilter').value || '').trim().toLowerCase();
     const dateVal = $('homeDateFilter').value || 'all';
-    const refDate = new Date('2026-12-06');
+    const refDate = new Date();
 
     const sorted = [...boot.teams].sort((a, b) => String(b.lastUpdated || '').localeCompare(String(a.lastUpdated || '')));
     const filtered = sorted.filter((t) => {
@@ -681,7 +741,30 @@
   renderAuthView();
   updateStepBar();
 
-  api('/api/state').then((res) => {
+  async function loadAuthenticatedUser() {
+    const auth = await api('/api/auth');
+    authEnabled = auth.enabled;
+    if (authEnabled) {
+      $('loginPassword').required = true;
+      $('btnAuthMode').style.display = '';
+      currentUser = auth.user ? {
+        userId: auth.user.email || auth.user.id,
+        name: auth.user.full_name || auth.user.email || 'ProgramSense user',
+        role: auth.user.role || 'Program Manager',
+        dept: auth.user.department || '',
+        id: auth.user.id,
+      } : null;
+      $('loginName').required = authSignupMode;
+    } else {
+      $('loginPassword').required = false;
+      $('btnAuthMode').style.display = 'none';
+    }
+    renderAuthView();
+    updateStepBar();
+  }
+
+  async function loadWorkspaceState() {
+    const res = await api('/api/state');
     boot = res;
     if (res.hasKey) $('offlineToggle').checked = false;
     populateDateFilterOptions(res.teams);
@@ -704,13 +787,23 @@
       document.querySelectorAll('.team-card').forEach((c) => c.classList.toggle('selected', c.dataset.team === selectedTeamId));
       renderHomeProjects();
     });
-    const userSavedState = currentUser ? loadUserState(currentUser.userId) : null;
+    const userSavedState = currentUser && !authEnabled ? loadUserState(currentUser.userId) : null;
     if (res.state) {
       state = res.state;
+      selectedTeamId = state.teamKey || selectedTeamId;
       renderState();
     } else if (userSavedState) {
       state = userSavedState;
       renderState();
     }
+  }
+
+  Promise.resolve().then(async () => {
+    const config = await api('/api/config');
+    authEnabled = config.authEnabled;
+    await loadAuthenticatedUser();
+    if (!authEnabled || currentUser) await loadWorkspaceState();
+  }).catch((err) => {
+    $('authNotice').textContent = `Could not connect to the app: ${err.message}`;
   });
 })();

@@ -18,6 +18,17 @@ Requires **Node.js 22+** (zero npm dependencies):
 node crew.js
 ```
 
+## Durable Supabase Storage (Vercel)
+
+The app can use Supabase Auth and Postgres for user accounts and project history. Without the Supabase environment variables, local development keeps using the lightweight browser profile flow.
+
+1. Create a Supabase project and run [`supabase-schema.sql`](supabase-schema.sql) once in its SQL Editor. It creates owner-scoped project, JSONB snapshot, and source-file metadata tables, enables row-level security, and creates a private Storage bucket.
+2. In Supabase Auth, configure email/password sign-in and your site's allowed redirect URLs. Disable email confirmation only if you explicitly want accounts to become active immediately.
+3. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in Vercel's server environment variables. Never expose the service-role key to browser code or commit it.
+4. Redeploy. The sign-in form switches to Supabase account creation/sign-in, generated project states are saved as timestamped reporting snapshots, and uploaded source files are stored in the private bucket.
+
+Each saved state mutation creates a snapshot, preserving the analysis and approval history. Supabase credentials are optional for local-only mode; durable shared history requires the schema and all three server environment variables.
+
 Your browser opens on `http://127.0.0.1:4747`:
 1. **Start**: Run **Offline** (no network, deterministic local RAG) or enter a Gemini API key (in memory only, never written to disk). Pick a synthetic demo project (**Project Meridian — ERP Cloud Migration** or **Project Aegis — IAM & SSO Modernization**) or drop a folder of your own `.json`/`.csv`/`.md` exports.
 2. **Crew & Graph**: Watch the 5 agents build the context and inspect the interactive Knowledge Graph.

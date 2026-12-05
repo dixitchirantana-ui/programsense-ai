@@ -89,7 +89,11 @@
           </label>
           <label class="field">
             <span>Full Name *</span>
-            <input id="loginName" type="text" required placeholder="e.g., Priya Sharma" />
+            <input id="loginName" type="text" placeholder="Required when creating an account" />
+          </label>
+          <label class="field">
+            <span>Password *</span>
+            <input id="loginPassword" type="password" minlength="8" autocomplete="current-password" />
           </label>
           <label class="field">
             <span>Role *</span>
@@ -105,9 +109,12 @@
             <input id="loginDept" type="text" placeholder="e.g., Enterprise Cloud & ERP" />
           </label>
           <div class="login-actions">
-            <button type="submit" class="btn primary">Continue to My Workspace →</button>
+            <button id="btnAuthSubmit" type="submit" class="btn primary">Sign In →</button>
+            <button id="btnAuthMode" type="button" class="btn">Create account</button>
           </div>
         </form>
+
+        <p id="authNotice" class="muted small" role="status" aria-live="polite"></p>
 
         <div id="recentUsersWrap" style="margin-top:16px; display:none;">
           <div class="muted small" style="margin-bottom:6px;">Quick Switch (Saved Local Profiles):</div>

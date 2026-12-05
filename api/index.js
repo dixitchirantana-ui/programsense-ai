@@ -9,6 +9,42 @@ const { runAnalyst } = require('../lib/analyst');
 const { buildStandaloneReportHtml } = require('../lib/report');
 const { DEMO_TEAMS } = require('../lib/server');
 const { generatePastDataIntelligence } = require('../lib/intelligence');
+const supabase = require('../lib/supabase');
+
+function cookieValue(req, name) {
+  const pair = (req.headers.cookie || '').split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
+  return pair ? decodeURIComponent(pair.slice(name.length + 1)) : '';
+}
+
+function setSessionCookie(res, session, req) {
+  const value = encodeURIComponent(JSON.stringify({ access: session.access_token, refresh: session.refresh_token }));
+  const secure = process.env.NODE_ENV === 'production' || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `ps_session=${value}; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=604800`);
+}
+
+function parseSession(req) {
+  try { return JSON.parse(cookieValue(req, 'ps_session')); } catch (_) { return null; }
+}
+
+async function authenticateRequest(req, res) {
+  const session = parseSession(req);
+  if (!session?.access) return null;
+  let user = await supabase.getUser(session.access);
+  if (!user && session.refresh) {
+    const updated = await supabase.refreshSession(session.refresh);
+    if (updated?.access_token) {
+      setSessionCookie(res, updated, req);
+      user = await supabase.getUser(updated.access_token);
+    }
+  }
+  return user;
+}
+
+async function saveIfAuthenticated(user, teamKey, state) {
+  if (!supabase.enabled || !user || !state) return;
+  const team = DEMO_TEAMS[teamKey] || DEMO_TEAMS.meridian;
+  await supabase.saveSnapshot(user.id, team, state);
+}
 
 function sendJson(res, status, data) {
   res.statusCode = status;
@@ -30,6 +66,37 @@ module.exports = async (req, res) => {
   const outDir = path.join(os.tmpdir(), 'ps-vercel-context');
 
   try {
+    if (urlPath === '/api/config' && req.method === 'GET') {
+      return sendJson(res, 200, { authEnabled: supabase.enabled });
+    }
+
+    if (urlPath === '/api/auth' && req.method === 'POST') {
+      if (!supabase.enabled) return sendJson(res, 400, { error: 'Supabase authentication is not configured.' });
+      const body = await readJsonBody(req);
+      if (body.action === 'logout') {
+        const secure = process.env.NODE_ENV === 'production' || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+        res.setHeader('Set-Cookie', `ps_session=; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=0`);
+        return sendJson(res, 200, { ok: true });
+      }
+      const session = await supabase.signIn(String(body.email || '').trim().toLowerCase(), String(body.password || ''), body.action === 'signup', {
+        full_name: String(body.name || '').trim(), role: String(body.role || ''), department: String(body.dept || '').trim(),
+      });
+      if (session.access_token) setSessionCookie(res, session, req);
+      return sendJson(res, 200, { ok: true, needsEmailConfirmation: !session.access_token, user: session.user || null });
+    }
+
+    if (urlPath === '/api/auth' && req.method === 'GET') {
+      if (!supabase.enabled) return sendJson(res, 200, { enabled: false, user: null });
+      const user = await authenticateRequest(req, res);
+      return sendJson(res, 200, { enabled: true, user: user ? { id: user.id, email: user.email, ...user.user_metadata } : null });
+    }
+
+    let authUser = null;
+    if (supabase.enabled && !urlPath.startsWith('/api/auth') && urlPath !== '/api/config') {
+      authUser = await authenticateRequest(req, res);
+      if (!authUser) return sendJson(res, 401, { error: 'Please sign in again to continue.' });
+    }
+
     if (req.method === 'GET' && urlPath === '/api/state') {
       return sendJson(res, 200, {
         hasKey: Boolean(process.env.GEMINI_API_KEY),
@@ -38,7 +105,7 @@ module.exports = async (req, res) => {
         teams: Object.values(DEMO_TEAMS),
         initialDataDir: '',
         outDir: '/tmp/ps-vercel-context',
-        state: null,
+        state: supabase.enabled ? await supabase.latestSnapshot(authUser.id) : null,
       });
     }
 
@@ -58,6 +125,9 @@ module.exports = async (req, res) => {
         model: body.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite',
         question: body.question || 'Draft the executive status report for this period.',
       });
+      state.teamKey = team.id;
+      await saveIfAuthenticated(authUser, team.id, state);
+      if (authUser && body.uploadedFiles) await supabase.saveSourceFiles(authUser.id, state.projectId, body.uploadedFiles);
       return sendJson(res, 200, { ok: true, state });
     }
 
@@ -69,6 +139,7 @@ module.exports = async (req, res) => {
       if (!flag) return sendJson(res, 404, { error: 'Flag not found' });
       if (body.status) flag.status = body.status;
       if (typeof body.pmNote === 'string') flag.pmNote = body.pmNote;
+      await saveIfAuthenticated(authUser, state.teamKey, state);
       return sendJson(res, 200, { ok: true, state });
     }
 
@@ -125,6 +196,7 @@ module.exports = async (req, res) => {
         ...(state.logs || []),
         { ts: new Date().toISOString(), agent: 'HUMAN', message: `Signed off by ${approverName}: "${decisionException}"` },
       ];
+      await saveIfAuthenticated(authUser, state.teamKey, state);
       return sendJson(res, 200, { ok: true, state });
     }
 
@@ -166,6 +238,7 @@ module.exports = async (req, res) => {
       };
       state.runs = [...(state.runs || []), run];
       state.latestRun = run;
+      await saveIfAuthenticated(authUser, state.teamKey, state);
       return sendJson(res, 200, { ok: true, state });
     }
 
@@ -176,6 +249,7 @@ module.exports = async (req, res) => {
       const merged = { ...state.pilotMetrics, ...body.metrics };
       merged.roi = computePilotRoi(merged);
       state.pilotMetrics = merged;
+      await saveIfAuthenticated(authUser, state.teamKey, state);
       return sendJson(res, 200, { ok: true, state });
     }
 
@@ -185,9 +259,29 @@ module.exports = async (req, res) => {
       if (!targetState) {
         const team = DEMO_TEAMS[body.teamId] || DEMO_TEAMS.meridian;
         targetState = await runFullPipeline({ cwd: ROOT_DIR, dataDir: team.dir, outDir, apiKey: '' });
+        targetState.teamKey = team.id;
       }
+      targetState.teamKey = targetState.teamKey || body.teamId || 'meridian';
       const intelligence = generatePastDataIntelligence(targetState);
+      if (authUser) {
+        const history = await supabase.projectHistory(authUser.id, targetState.teamKey);
+        const periods = [...new Set(history.map((row) => row.reporting_period).filter((period) => period && period !== 'unknown'))];
+        const previousPeriodSnapshot = history.find((row) => row.reporting_period !== intelligence.reportingPeriod);
+        const previousSlip = previousPeriodSnapshot?.intelligence?.avgSlipDays;
+        const slipTrend = Number.isFinite(previousSlip)
+          ? ` Average milestone slip changed from ${previousSlip} to ${intelligence.avgSlipDays} days versus the prior saved analysis.`
+          : '';
+        intelligence.insights.push({
+          title: 'Saved Reporting History',
+          metric: `${periods.length} period${periods.length === 1 ? '' : 's'} saved`,
+          tone: periods.length > 1 && Number.isFinite(previousSlip) && intelligence.avgSlipDays > previousSlip ? 'warn' : 'ok',
+          detail: periods.length
+            ? `Historical analysis is available for ${periods.slice(0, 6).join(', ')}.${slipTrend}`
+            : 'This is the first saved analysis for this project. Future reporting periods will be compared against it.',
+        });
+      }
       targetState.intelligence = intelligence;
+      await saveIfAuthenticated(authUser, targetState.teamKey || body.teamId, targetState);
       return sendJson(res, 200, { ok: true, intelligence, state: targetState });
     }
 
